@@ -278,11 +278,13 @@ def main():
     ap.add_argument("forms", nargs="+")
     a = ap.parse_args()
     rep = Report()
-    schema = json.load(open(a.fields))
+    with open(a.fields) as fp:
+        schema = json.load(fp)
     fields = check_schema(schema, rep)
     mapped_by = {}
     for f in a.forms:
-        doc = json.load(open(f))
+        with open(f) as fp:
+            doc = json.load(fp)
         if not isinstance(doc, list):
             rep.add("ERROR", f, "form root must be an array")
             continue
