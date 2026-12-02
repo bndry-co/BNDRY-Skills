@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Tests for validate_custom_fields.py and the process-group template pair.
 Run: python3 test_validate_custom_fields.py"""
-import copy
 import glob
 import json
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
