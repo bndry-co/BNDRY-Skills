@@ -6,7 +6,7 @@
       "fieldDefinitions": [
         {
           "key": "employment_type",
-          "label": "Employment Type",
+          "label": "Employment type",
           "helpText": "Nature of the individual's primary employment arrangement.",
           "select": {
             "placeholder": "Please select one",
@@ -32,27 +32,27 @@
     },
     {
       "key": "source_of_funds",
-      "label": "Source of Funds",
+      "label": "Source of funds",
       "fieldDefinitions": [
         {
           "key": "funds_types",
-          "label": "Income Types",
+          "label": "Income types",
           "helpText": "Select all income sources that apply.",
           "checkbox": {
             "options": [
-              { "value": "salary", "label": "Salary / Wages" },
-              { "value": "business_income", "label": "Business Income" },
-              { "value": "investment_income", "label": "Investment Income" },
-              { "value": "rental_income", "label": "Rental Income" },
-              { "value": "superannuation_pension", "label": "Superannuation / Pension" },
-              { "value": "government_benefits", "label": "Government Benefits" },
+              { "value": "salary", "label": "Salary / wages" },
+              { "value": "business_income", "label": "Business income" },
+              { "value": "investment_income", "label": "Investment income" },
+              { "value": "rental_income", "label": "Rental income" },
+              { "value": "superannuation_pension", "label": "Superannuation / pension" },
+              { "value": "government_benefits", "label": "Government benefits" },
               { "value": "inheritance", "label": "Inheritance" },
               { "value": "gift", "label": "Gift" },
-              { "value": "sale_of_property", "label": "Sale of Property" },
-              { "value": "sale_of_assets", "label": "Sale of Assets" },
-              { "value": "gambling_winnings", "label": "Gambling Winnings" },
-              { "value": "trust_distribution", "label": "Trust Distribution" },
-              { "value": "compensation_insurance_payout", "label": "Compensation / Insurance Payout" },
+              { "value": "sale_of_property", "label": "Sale of property" },
+              { "value": "sale_of_assets", "label": "Sale of assets" },
+              { "value": "gambling_winnings", "label": "Gambling winnings" },
+              { "value": "trust_distribution", "label": "Trust distribution" },
+              { "value": "compensation_insurance_payout", "label": "Compensation / insurance payout" },
               { "value": "cryptocurrency", "label": "Cryptocurrency" },
               { "value": "loan", "label": "Loan" },
               { "value": "other", "label": "Other" }
@@ -61,7 +61,7 @@
         },
         {
           "key": "funds_approximate_annual_amount",
-          "label": "Approximate Annual Amount (AUD)",
+          "label": "Approximate annual amount (AUD)",
           "number": {
             "min": 0,
             "step": 0.01,
@@ -70,7 +70,7 @@
         },
         {
           "key": "funds_description",
-          "label": "Income Description",
+          "label": "Income description",
           "helpText": "Employer name, business type, investment platform, etc.",
           "textarea": {}
         }
@@ -78,26 +78,26 @@
     },
     {
       "key": "source_of_wealth",
-      "label": "Source of Wealth",
+      "label": "Source of wealth",
       "fieldDefinitions": [
         {
           "key": "wealth_types",
-          "label": "Asset Types",
+          "label": "Asset types",
           "helpText": "Select all wealth sources that apply.",
           "checkbox": {
             "options": [
               { "value": "employment", "label": "Employment" },
-              { "value": "business_ownership", "label": "Business Ownership" },
-              { "value": "property_ownership", "label": "Property Ownership" },
-              { "value": "investment_portfolios", "label": "Investment Portfolios" },
-              { "value": "sale_of_assets", "label": "Sale of Assets" },
-              { "value": "sale_of_property", "label": "Sale of Property" },
+              { "value": "business_ownership", "label": "Business ownership" },
+              { "value": "property_ownership", "label": "Property ownership" },
+              { "value": "investment_portfolios", "label": "Investment portfolios" },
+              { "value": "sale_of_assets", "label": "Sale of assets" },
+              { "value": "sale_of_property", "label": "Sale of property" },
               { "value": "savings", "label": "Savings" },
-              { "value": "superannuation_pension", "label": "Superannuation / Pension" },
-              { "value": "trust_distribution", "label": "Trust Distribution" },
+              { "value": "superannuation_pension", "label": "Superannuation / pension" },
+              { "value": "trust_distribution", "label": "Trust distribution" },
               { "value": "inheritance", "label": "Inheritance" },
-              { "value": "legal_settlement", "label": "Legal Settlement" },
-              { "value": "compensation_insurance_payout", "label": "Compensation / Insurance Payout" },
+              { "value": "legal_settlement", "label": "Legal settlement" },
+              { "value": "compensation_insurance_payout", "label": "Compensation / insurance payout" },
               { "value": "cryptocurrency", "label": "Cryptocurrency" },
               { "value": "gift", "label": "Gift" },
               { "value": "other", "label": "Other" }
@@ -106,7 +106,7 @@
         },
         {
           "key": "wealth_approximate_value",
-          "label": "Approximate Total Value (AUD)",
+          "label": "Approximate total value (AUD)",
           "number": {
             "min": 0,
             "step": 0.01,
@@ -115,7 +115,7 @@
         },
         {
           "key": "wealth_description",
-          "label": "Wealth Description",
+          "label": "Wealth description",
           "helpText": "Property address, business name, investment type, etc.",
           "textarea": {}
         }

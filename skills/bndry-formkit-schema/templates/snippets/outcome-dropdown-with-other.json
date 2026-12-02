@@ -1,0 +1,81 @@
+{
+  "snippet": "outcome-dropdown-with-other",
+  "use": "A single outcome with an 'Other' option. The dropdown maps to a custom select with identical option values; the 'Other' detail is form-only.",
+  "formNodes": [
+    {
+      "$formkit": "dropdown",
+      "name": "outcome",
+      "id": "outcome",
+      "label": "Outcome",
+      "options": [
+        {
+          "label": "No action required",
+          "value": "no_action"
+        },
+        {
+          "label": "Further review",
+          "value": "further_review"
+        },
+        {
+          "label": "Escalated",
+          "value": "escalated"
+        },
+        {
+          "label": "Other",
+          "value": "other"
+        }
+      ],
+      "validation": "required",
+      "deselect": false,
+      "selectionRemovable": false,
+      "popover": true,
+      "outerClass": "!col-span-2",
+      "meta": {
+        "entityField": "customFieldValues.process_review.outcome"
+      }
+    },
+    {
+      "$formkit": "text",
+      "name": "outcome_other",
+      "id": "outcome_other",
+      "label": "Other outcome",
+      "if": "$get(outcome).value === 'other'",
+      "key": "outcome_other",
+      "outerClass": "!col-span-2"
+    }
+  ],
+  "customFieldGroup": {
+    "key": "process_review",
+    "label": "Most recent process review",
+    "fieldDefinitions": [
+      {
+        "key": "outcome",
+        "label": "Review outcome",
+        "select": {
+          "options": [
+            {
+              "value": "no_action",
+              "label": "No action required"
+            },
+            {
+              "value": "further_review",
+              "label": "Further review"
+            },
+            {
+              "value": "escalated",
+              "label": "Escalated"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "notes": [
+    "Use lowercase option values on both sides; the app matches exactly, then trimmed and case-insensitively, and nothing else.",
+    "Use a custom radio instead of a select when there are three options or fewer."
+  ]
+}

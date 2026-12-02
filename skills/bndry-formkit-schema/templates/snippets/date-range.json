@@ -1,0 +1,63 @@
+{
+  "snippet": "date-range",
+  "use": "Two dates side by side, each mapped to its own custom date.",
+  "formNodes": [
+    {
+      "$formkit": "datepicker",
+      "name": "period_start",
+      "id": "period_start",
+      "label": "Period start",
+      "clearable": true,
+      "format": {
+        "date": "long"
+      },
+      "overlay": true,
+      "pickerOnly": true,
+      "sequence": [
+        "day"
+      ],
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.period_start"
+      }
+    },
+    {
+      "$formkit": "datepicker",
+      "name": "period_end",
+      "id": "period_end",
+      "label": "Period end",
+      "clearable": true,
+      "format": {
+        "date": "long"
+      },
+      "overlay": true,
+      "pickerOnly": true,
+      "sequence": [
+        "day"
+      ],
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.period_end"
+      }
+    }
+  ],
+  "customFieldGroup": {
+    "key": "process_review",
+    "label": "Most recent process review",
+    "fieldDefinitions": [
+      {
+        "key": "period_start",
+        "label": "Review period start",
+        "date": {}
+      },
+      {
+        "key": "period_end",
+        "label": "Review period end",
+        "date": {}
+      }
+    ]
+  },
+  "notes": [
+    "The form cannot compare the two dates; the custom field schema has no date comparison rule either."
+  ]
+}

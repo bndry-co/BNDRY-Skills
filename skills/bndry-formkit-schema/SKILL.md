@@ -1,59 +1,24 @@
 ---
 name: bndry-formkit-schema
-description: Use when building, editing, or auditing FormKit JSON schemas for BNDRY. Covers multi-step form structure, expression syntax, conditional fields, computed displays, styling, and known failure modes.
+description: Use when building, editing, or auditing FormKit JSON schemas for BNDRY, including mapping form answers onto entity custom fields. Covers multi-step form structure, expression syntax, conditional fields, computed displays, entity mapping, styling, and known failure modes.
 argument-hint: "[file-path] [--audit]"
 ---
 
 # BNDRY FormKit Schema
 
-A bad schema will brick the BNDRY app with no graceful failure. Follow every rule in this guide — each one guards against a real failure mode.
+A bad schema will brick the BNDRY app with no graceful failure. Follow every rule in this guide.
 
 Before building anything, review the official FormKit docs: [Schema](https://formkit.com/essentials/schema), [Inputs](https://formkit.com/inputs), [Multi-Step](https://formkit.com/plugins/multi-step), and [Expressions](https://formkit.com/essentials/schema#expressions). BNDRY uses standard FormKit with no custom expression engine.
 
 ---
 
-## FormKit Fundamentals
+## FormKit fundamentals
 
-**Node tree** — FormKit is a node tree, not a bag of fields. Inputs, forms, groups, and lists are all nodes with value, props, state, validation, messages, and plugins. Prefer declarative configuration through props, validation rules, schema, classes, sections, and plugins.
+FormKit is a node tree: inputs, forms, groups and lists are all nodes with value, props, state, validation and plugins. `form` is the submission boundary, `group` an object collector, `list` an array collector, `input` the leaf. Prefer declarative props, validation rules and schema over event handlers: FormKit already collects and reconciles state.
 
-**Core node types:**
-- `form` — submission boundary and top-level value collector
-- `group` — object collector (children keyed by `name`)
-- `list` — array collector (children ordered by index)
-- `input` — the leaf or higher-order field node
+BNDRY's form rendering is Vue-based, so use the Vue flavour of the docs. Schemas are stored against the form definition and rendered dynamically by the app; the JSON you author is the source of truth for layout and field configuration. BNDRY uses standard FormKit with no custom expression engine.
 
-**Events are an antipattern** — FormKit already collects and reconciles state. Prefer reacting to value, validation state, form state, and node structure instead of wiring event chains. Reach for imperative handlers only when there is no clear node- or state-driven alternative.
-
-**Runtime** — BNDRY's form rendering is Vue-based. No React. All FormKit docs should use the Vue flavour.
-
-**Schema pipeline** — BNDRY is full-stack schema-driven. FormKit schemas are stored against the form definition and rendered dynamically by the app. The JSON schema you author is the source of truth for form layout and field configuration.
-
----
-
-## Pulling FormKit Docs
-
-When you need deeper FormKit reference during schema work, fetch the Vue-flavoured markdown directly:
-
-```
-https://formkit.com/<page>.vue.md
-```
-
-The full route index with every page URL is in [references/docs-index.md](references/docs-index.md). Pro inputs are annotated and BNDRY-relevant plugins are called out.
-
-**Key pages for BNDRY schema work:**
-
-| Topic | Route |
-|-------|-------|
-| Schema essentials | `/essentials/schema` |
-| Forms | `/essentials/forms` |
-| Validation | `/essentials/validation` |
-| Styling | `/essentials/styling` |
-| Configuration | `/essentials/configuration` |
-| Architecture | `/essentials/architecture` |
-| Multi-step plugin | `/plugins/multi-step` |
-| Specific input type | `/inputs/<type>` (e.g. `/inputs/datepicker`, `/inputs/repeater`, `/inputs/select`) |
-
-Start with the specific `/inputs/<type>` page for the input you're working with, then branch out to essentials or plugins as needed. See [references/docs-index.md](references/docs-index.md) for the complete list.
+Fetch Vue-flavoured docs as `https://formkit.com/<page>.vue.md`. Start with `/inputs/<type>` for the input in hand, then `/essentials/schema`, `/essentials/validation`, `/essentials/styling` or `/plugins/multi-step`. The full route index is [references/docs-index.md](references/docs-index.md).
 
 ---
 
@@ -74,11 +39,12 @@ If a file path is given, read it immediately with the Read tool.
 
 Before writing any JSON:
 
-- Confirm the form's steps, fields per step, conditional logic, and any computed outputs
-- If requirements are ambiguous, **ask clarifying questions** before proceeding
-- If editing, read the existing schema and identify what needs to change
-- Check the entity first — don't add fields for data BNDRY already holds on the entity
-- If scoring/rating is involved, confirm scale, number of factors, and band thresholds upfront — changing these later means rewriting every computed expression
+- Confirm the form's steps, fields per step, conditional logic, and any computed outputs. If requirements are ambiguous, **ask clarifying questions**.
+- If editing, read the existing schema and identify what needs to change.
+- **Decide where every answer lands.** Check the entity first: don't add fields for data BNDRY already holds. For an answer the customer wants on the entity, design the form and the custom field together: read [references/form-field-mapping.md](references/form-field-mapping.md), write the field map, and use the `bndry-custom-fields-schema` skill for the custom field side. Add `meta.entityField` to each mapped input as you write it, not afterwards.
+- If a CEL risk rule will read an answer, plan it with the rule (see the `cel-risk-rating` skill): custom field values reach the entity only through a manual Sync to entity step.
+- **Ask once** which case labels use (field, option, step labels and headings) and which deliverable this is (a shared library schema or one tenant's own form; see Australian Defaults). Recommend sentence case; use it if the user does not choose. Apply the choice to the custom fields too.
+- If scoring or rating is involved, confirm scale, number of factors, and band thresholds upfront: changing them later means rewriting every computed expression. Rating labels come from the tenant's configured levels, not invented ones.
 
 ---
 
@@ -86,11 +52,14 @@ Before writing any JSON:
 
 - For new schemas, start from [multi-step-skeleton.json](templates/multi-step-skeleton.json)
 - Apply all rules from the Reference section below, tracking progress against the Rules Checklist
-- **Before delivering**, write the JSON to a file and run the mechanical validator; fix every CRASH and BUG finding:
+- **Before delivering**, write the JSON to a file and run the mechanical validator (it includes the form editor's lint rules); fix every CRASH and BUG finding:
 
 ```
 python3 scripts/validate_schema.py <schema.json>
+python3 scripts/check_form_field_mapping.py --fields <custom-fields.json> <schema.json> [<more forms>]
 ```
+
+The second command applies when the form maps answers onto custom fields. Reusable snippets, each with its mapping line and matching custom field JSON, are in `templates/snippets/` (see Snippets).
 
 ### Rules Checklist (all modes)
 
@@ -101,11 +70,12 @@ Items tagged **[auto]** are verified mechanically by [scripts/validate_schema.py
 **Process (build mode):**
 
 - [ ] Checked references/bndry-theme-reference.md — theme behaviour, safe classes, available inputs and plugin behaviour
+- [ ] Field map written for every answer that lands on the entity (see [form-field-mapping.md](references/form-field-mapping.md)); label case and deliverable type decided
 
 **A. App crash:**
 
 - [ ] Schema parses as valid JSON [auto]
-- [ ] Schema root is a JSON array `[ ... ]`, not an object — an object root is rejected by the platform before the form can be saved [auto]
+- [ ] Schema root is a JSON array `[ ... ]`, not an object — the proto's `nodes` field is `google.protobuf.ListValue`; an object root fails the save client-side [auto]
 - [ ] Computed displays use `$el` divs — no `$formkit` input with a computed `value` expression (infinite re-render) [auto]
 - [ ] No method chaining after `.value` (`.includes()`, `.length`, `.trim()`) [auto]
 - [ ] `children` expressions start with `$:` prefix [auto]
@@ -169,10 +139,20 @@ Items tagged **[auto]** are verified mechanically by [scripts/validate_schema.py
 - [ ] `$el` headings have standard heading classes; intro text divs have `mb-4 !col-span-2`; adjacent headings have `mt-2` on the second
 - [ ] No empty/dead `$el` divs or remnant markup [auto]
 - [ ] Intro/instructional text is concise and consistent with other schemas
-- [ ] No club/venue/brand-specific names in labels, option values, help text, or placeholders — flag to the user and ask before genericising
+- [ ] Shared library schemas: no club/venue/brand-specific names in labels, option values, help text or placeholders (use placeholders such as "the venue"). A tenant's own form keeps its real names; ask which deliverable it is before changing anything
 - [ ] "player"/"gaming" terminology, never "gambler"/"gambling" (unless quoting legislation verbatim)
-- [ ] Prose-bearing fields follow the style rules in Australian Defaults (sentence case for help text; Title Case labels)
+- [ ] Prose-bearing fields follow the style rules in Australian Defaults, and labels use the case agreed at planning (default sentence case) consistently, in the custom fields too
 - [ ] Validation rules applied where the requirements call for them
+- [ ] Callouts use `alert alert-warning` with text inside nested `$el` nodes (see Information callouts)
+
+**G. Entity mapping** (only when the form maps answers onto entity fields):
+
+- [ ] Every mapped input has `meta.entityField` (not a top-level key), a path that exists in the custom field schema, and one writer per destination [auto: editor-lint roots; `check_form_field_mapping.py` for the rest]
+- [ ] Form option values equal the custom field option values (lowercase), and input and field types are compatible per the type matrix [`check_form_field_mapping.py`]
+- [ ] A Yes/No gate is a `radio` with a default of `"no"` (or `required`) mapped to a custom `radio`, never a bare checkbox; tick-lists are always visible with `"value": false`; the gate of a mapped conditional answer is mapped too
+- [ ] Decimals map to a `NUMBER_TYPE_FLOAT` field; free text and numeric options never map to a date; a multi-select maps to a checkbox-with-options field, never a single value [`check_form_field_mapping.py`]
+- [ ] Each mapped group has a required "last completed" date, and the form carries the sync reminder callout (templates/snippets/sync-reminder-callout.json)
+- [ ] `check_form_field_mapping.py` reports no errors and every warning is explained
 
 ---
 
@@ -186,8 +166,9 @@ Items tagged **[auto]** are verified mechanically by [scripts/validate_schema.py
 
    Include its findings in the report verbatim. Do not re-derive them by eye, and do not skip the script — eyeballing is exactly where these checks get missed.
 
-2. **Walk the untagged checklist items** (§3) manually — these are the judgement calls: theme cross-referencing against references/bndry-theme-reference.md, steps-vs-sections structure, conditional-`required` traps, content and terminology.
+   For a form that maps answers onto custom fields, also run `python3 scripts/check_form_field_mapping.py --fields <custom-fields.json> <schema.json>` and report its findings under group G.
 
+2. **Walk the untagged checklist items** (§3) manually — these are the judgement calls: theme cross-referencing against references/bndry-theme-reference.md, steps-vs-sections structure, conditional-`required` traps, content and terminology.
 3. **For each violation found, report:**
    - **Rule violated**
    - **Location** in schema (field name / JSON path)
@@ -208,79 +189,25 @@ Items tagged **[auto]** are verified mechanically by [scripts/validate_schema.py
 
 ### Form Skeleton
 
-Every BNDRY form must use the multi-step skeleton for full-width rendering — **including a form that only has one step.** A single-step form is a `multi-step` node wrapping exactly one `step`, with `tabsClass: "!hidden"` (see below) since a one-dot progress bar has nothing to show; it is never a bare `$formkit: "form"` or a hand-rolled `$el: "div"` carrying the grid layout. Skipping the skeleton for a "simple" form is exactly what breaks full-width rendering, grid placement, and the read-only review step (see the layout-only-div failure mode below) — one step is a reasonable form shape, skipping the structure around it is not. Use [multi-step-skeleton.json](templates/multi-step-skeleton.json) as a starting point. (The skeleton's heading colour tokens were verified against the theme's label tokens as of June 2026 — if they've since diverged, references/bndry-theme-reference.md is authoritative.)
+Every BNDRY form uses the multi-step skeleton ([multi-step-skeleton.json](templates/multi-step-skeleton.json)), **including a one-step form**: a `multi-step` node wrapping one `step` with `tabsClass: "!hidden"`, never a bare `$formkit: "form"` or a hand-rolled grid `div`. Skipping it breaks full-width rendering, `stepInnerClass` grid placement and the read-only Form Summary. (The skeleton's heading colour tokens were verified against the theme's label tokens as of June 2026; if they have since diverged, references/bndry-theme-reference.md is authoritative.)
 
-**The schema root must be a JSON array** — the top-level value must start with `[` and end with `]`, even when the form has a single root multi-step node. BNDRY stores the schema as a list of nodes and only accepts a JSON array root. If you submit a schema whose root is a JSON **object** (e.g. `{ "$formkit": "multi-step", ... }` instead of `[ { "$formkit": "multi-step", ... } ]`), the save is rejected before the request reaches the server and the user sees only a generic "Error creating form" toast.
+**The schema root must be a JSON array** (`[ ... ]`), even for a single multi-step node: BNDRY stores the schema as a list of nodes and only accepts an array root. An object root is rejected before the request reaches the server, and the user sees only a generic "Error creating form" toast.
 
-For full-width rendering, add `outerClass` and `wrapperClass` directly on the multi-step node — do **not** use `sections-schema` attrs (they don't override the theme):
+On the multi-step root set `tab-style: "progress"` (the theme's step dots and connectors only activate with it), `outerClass: "!max-w-none"` and `wrapperClass: "!max-w-none"` directly (not via `sections-schema`, which does not override the theme). Each step needs a `name` and a short `label`.
 
-```json
-"tab-style": "progress",
-"outerClass": "!max-w-none",
-"wrapperClass": "!max-w-none"
-```
+**Hiding the progress/tab bar.** On long forms the step labels squish together, and a single-step form has nothing to show progress through. Hide the bar with `tabsClass: "!hidden"` on the multi-step root (the prev/next buttons are separate sections and stay). It only works if the `!hidden` utility is enabled for schemas in your BNDRY environment (see Runtime utility classes): if the bar does not hide, that is why, so confirm with BNDRY before relying on it. Keep `tab-style: "progress"` regardless. With the bar hidden, **every step MUST carry its own `$el: "h2"` heading as first child**; do not use `hideProgressLabels` for this.
 
-**`tab-style: "progress"`** must be set on every multi-step root. The BNDRY theme provides full styling for this mode via `data-[tab-style=progress]` selectors: step indicator dots, connecting lines between steps, active/visited colour changes, and dark mode variants. These styles only activate when `tab-style` is set — omitting it leaves the tab bar unstyled.
+**Grid.** Every step has `stepInnerClass: "grid grid-cols-2 gap-4"` (without it `col-span` classes do nothing). Every `$formkit` direct step child has `outerClass` of `!col-span-2`, or `!col-span-1` only for fields that belong side by side (first and last name, start and end date); no `!max-w-none` (the theme's global `outer` already sets it) and no spacing, colour, display or border classes. Every `$el` direct step child, including conditional wrappers (`if` and `key`), has `!col-span-2` in `attrs.class`. Repeaters need `outerClass: "!max-w-none !col-span-2"`, plus `contentClass: "grid grid-cols-2 gap-4"` when their children are short fields.
 
-Each step needs a `name` and a short `label` (appears in the tab bar).
+**No layout-only `$el: "div"` wrappers** (no `if`, no `key`, grid class or not), including one wrapping the whole form: give the children `!col-span-1` or `!col-span-2` directly, or use a proper `step`. They are no-ops in a grid and, worse, the Form Summary cannot see through any `$el: "div"` to the fields nested inside, so the summary renders blank with no error.
 
-**Hiding the progress/tab bar.** The whole bar lives in the `multi-step__tabs` section; the prev/next buttons live in separate sections, so hiding the bar leaves navigation intact. On long forms the step labels squish together and can't be made legible no matter the styling; a single-step form has nothing to show progress through — either case, hide it with `tabsClass: "!hidden"` on the multi-step root. The `!important` is required because the multistep addon ships a high-specificity `display:flex` on `.formkit-tabs` that a plain `hidden` can't beat.
+**Prefer steps over numbered sections.** Steps make the progress bar meaningful, let users save and resume, and surface conditional logic through `if` on the step. But steps have overhead, so very short steps feel choppy:
 
-```json
-"tab-style": "progress",
-"outerClass": "!max-w-none",
-"wrapperClass": "!max-w-none",
-"tabsClass": "!hidden"
-```
+- **2-8 fields on one topic:** one step, no internal headings (the step `label` is the heading).
+- **9-20 fields on one topic:** one step, a single `h3` at the top and at most one or two sub-headings with descriptive names ("Personal details"), never "Section 1".
+- **Several topics of 2+ fields each, or more than ~20 fields:** separate steps.
 
-**This is NOT always a pure schema change — `tabsClass: "!hidden"` only works if the `!hidden` utility is enabled for schemas in your BNDRY environment.** Utility classes used only in schema JSON must already be compiled into BNDRY's stylesheet (see [Runtime utility classes must already be compiled](#runtime-utility-classes-must-already-be-compiled) below). If the bar doesn't hide, that's why — confirm with BNDRY before relying on it.
-
-Keep `tab-style: "progress"` set regardless — deleting the `tabsClass` line reverts cleanly.
-
-**When the bar is hidden, every step MUST carry its own `$el: "h2"` heading as its first child** — with the tab bar gone, that heading is the only "where am I" cue the user has. (Steps should already have these per the styling rules; it becomes mandatory once the bar is hidden.) Do not reach for `hideProgressLabels` for this — it only drops the tab text and leaves the dots/connectors, which is rarely what you want.
-
-**Every step must have `stepInnerClass: "grid grid-cols-2 gap-4"`** — this enables 2-column grid layout for the step's direct children. Without it, `!col-span-1` and `!col-span-2` on child fields have no effect.
-
-**Every `$formkit` field that is a direct child of a step** must have `outerClass` with either `!col-span-2` (full-width) or `!col-span-1` (half-width, for fields that pair naturally side by side). Do not include `!max-w-none` — the global theme outer already sets `max-w-none` for all `$formkit` inputs:
-
-```json
-"outerClass": "!col-span-2"
-```
-
-```json
-"outerClass": "!col-span-1"
-```
-
-**Every `$el` node that is a direct child of a step** (headings, description divs, conditional wrappers, decorative blocks) must have `!col-span-2` in its `attrs.class` to span both grid columns.
-
-**Conditional `$el: "div"` wrappers** (nodes with `if` and `key` properties) must include `!col-span-2` in their `attrs.class`:
-
-```json
-{
-  "$el": "div",
-  "if": "$get(some_field).value === 'yes'",
-  "key": "some_conditional_block",
-  "attrs": { "class": "!col-span-2" },
-  "children": [...]
-}
-```
-
-**Layout-only `$el: "div"` wrappers** — any `$el: "div"` with no `if` and no `key` whose only job is grouping or laying out its children, whether or not it carries a grid/layout class — must be removed. Give the children `!col-span-1` or `!col-span-2` directly instead (or, for a whole form's fields, put the grid on a proper `step`, per the multi-step skeleton). These wrappers are no-ops in a CSS grid context, and — more seriously — the read-only review step cannot see through any `$el: "div"` (layout-only or conditional) to the fields nested inside it, so a form wrapped this way shows a blank review with no error. This applies to the *whole form* being wrapped in one outer div just as much as to a stray wrapper around a few fields.
-
-**Prefer steps over numbered sections.** The default behaviour is to break form content up into separate steps — not into "Section 1", "Section 2", "Section 3" headings within a single step. Steps make the progress bar meaningful, give users a sense of momentum, let them save and resume work mid-form, and surface conditional logic cleanly via `if` on the step node. Numbered section headings inside a single step bury structure that the multi-step UI is designed to surface.
-
-However: don't end up with 16 steps when you could have 4 steps with 4 sub-sections each. Steps come with overhead (a tab, a progress dot, a "Next" click) so very short steps feel choppy. Use this rough guide:
-
-- **2–8 fields on a single topic → one step.** No internal headings needed; the step's own `label` is the heading.
-- **9–20 fields on a single topic → one step with sub-headings allowed.** Use a single `$el: "h3"` at the top and at most one or two `$el: "h3"` sub-headings within the step if the topic genuinely splits. Avoid "Section 1 / Section 2" numbering — use descriptive headings like "Personal details" and "Contact information".
-- **Multiple distinct topics, each 2+ fields → separate steps.** This is the common case.
-- **More than ~20 fields on one topic, or content that splits into clearly different sub-topics → separate steps.**
-
-When in doubt, prefer the extra step over the extra section. Numbered "Section N" headings are almost never right — they suggest the content was lifted from a paper form. Use a descriptive heading or split into a step instead.
-
-The "at most one h3 heading per step" rule still applies as a default — break the default only when keeping content together produces a more coherent form than splitting it.
-
-**Repeaters** that are direct step children need `outerClass: "!max-w-none !col-span-2"`. Repeaters whose children contain short fields (e.g. name + contact pairs) should also have `contentClass: "grid grid-cols-2 gap-4"`, with appropriate `!col-span-1`/`!col-span-2` on each repeater child.
+When in doubt prefer the extra step. At most one `h3` per step by default.
 
 ### Field Rules
 
@@ -363,15 +290,15 @@ BNDRY is an Australian platform. All schemas must use Australian conventions unl
   }
   ```
 
-  Use `"step": 0.01` for cent-precision entry. Only add `"max"` when there is a documented business reason for the cap — do not set arbitrary maximums on financial amount fields. The `currency` prop takes an ISO 4217 code; `displayLocale` controls number formatting (thousands separators, decimal symbol).
+  The form editor warns "Save with schema warnings?" (`currency` fields usually need options) for every `currency` input; that warning is a known false positive. Use `"step": 0.01` for cent-precision entry. Only add `"max"` when there is a documented business reason for the cap — do not set arbitrary maximums on financial amount fields. The `currency` prop takes an ISO 4217 code; `displayLocale` controls number formatting (thousands separators, decimal symbol).
 
 - **Currency label** — always AUD, not USD. Never use `$`.
 - **Legal terminology**: Use "criminal offence" (not "felony"), "secondary school" (not "high school"), "university" (not "college").
-- **Gaming terminology**: Use **"player"** (not "gambler"). BNDRY schemas serve clubs, casinos, and gaming venues where "player" is the standard, neutral, customer-respecting term — "gambler" carries pejorative and stigmatising connotations that don't fit a regulated-customer context. Applies to labels, option values, help text, and placeholders. Only use "gambler" if the user explicitly asks for it, or if quoting legislation/regulator material that uses the term verbatim.
-- **No club-specific names**: Never embed specific club, venue, or brand names (e.g. "Souths", "The Juniors", "Easts", "Wests", "Norths", "[Club Name] Loyalty Member", "Top 30 [Venue]") in schema labels, option values, help text, placeholders, or examples. BNDRY schemas are reused across many tenants — a Souths-specific label is wrong everywhere else. Use generic equivalents: "high-tier loyalty member", "high-value player", "the venue", "the club". If the user pastes content containing a club-specific name, **ask before stripping or replacing it** — they may have pasted source material from a specific tenant and want the generic version, or they may genuinely need a tenant-specific schema. Don't silently rewrite; flag and confirm. Same rule for input documents the user references — assume the source is one tenant's flavour of a generic form.
+- **Gaming terminology**: Use **"player"** (not "gambler"), a neutral term that fits a regulated-customer context, in labels, option values, help text and placeholders. Use "gambler" only if the user asks, or when quoting legislation or regulator material verbatim.
+- **Club-specific names depend on the deliverable.** A **shared library schema** (reused across tenants) never embeds a specific club, venue or brand name in labels, option values, help text, placeholders or examples; use generic equivalents ("high-tier loyalty member", "the venue", "the club"). A **tenant's own form** keeps that tenant's real names; stripping them is wrong. Ask which deliverable it is at planning, and if pasted source material contains a specific name, ask before changing it.
 - **Citizenship**: Reference Australia, not the United States.
 - **BNDRY style** — all prose-bearing fields (`help`, `placeholder`, `$el` heading text) follow these rules: sentence case, Australian English (`-ise`, `-our`, `-re`), no full stops inside acronyms, single space after full stops, no banned filler phrases (`please note`, `in order to`, `utilise`, `leverage`). These cover schema work; the full BNDRY style guide is `references/bndry-style-reference.md` — consult it only when unsure about a specific term, name, or convention (regulator names, legislation citation, apostrophes in compliance terminology).
-  - **Field labels and option labels stay in Title Case** ("Date of Birth", "Source of Funds", "Full-time") — deliberate UI convention for form-field captions in dense Settings layouts. This is the one departure from the reference's sentence-case default.
+  - **Label case is chosen once at planning** (field, option and step labels, headings): sentence case ("Date of birth", "Source of funds") is the default and the reference's own convention; Title Case is used only when the user asks for it. Use the same case in the custom fields.
 - **Dates**: Use `$formkit: "datepicker"` (FormKit Pro) for all date-only fields — not `$formkit: "date"` (native HTML). Native date inputs have inconsistent mobile UX, no BNDRY theming, and submit ISO `YYYY-MM-DD` strings. The standard datepicker config:
 
   ```json
@@ -395,14 +322,14 @@ All `$formkit: "file"` inputs are automatically enhanced by BNDRY's file handlin
 
 **What the plugin does automatically:**
 - Adds `fileExt` validation — rejects files with unsupported extensions or double extensions (e.g. `file.backup.pdf`)
-- Adds `fileSize` validation — rejects files over the configured limit (default: 10,240 KB)
+- Adds `fileSize` validation — rejects files over the configured limit (default: 10,240 KB, about 10 MB)
 - Renders a file viewer below the input showing uploaded files with preview/download
 - Skips re-validation on already-uploaded files (those with a `.resource` property from a prior save)
 
 **Supported extensions** — the plugin's `fileExt` validation only permits these types. Any extension outside this list will be rejected on validation, regardless of what `accept` shows in the picker:
 
 ```
-doc, docx, ppt, pptx, xls, xlsx, csv, txt, odt, ods, odp, pdf, jpg, jpeg, png
+doc, docx, ppt, pptx, xls, xlsx, csv, txt, odt, ods, odp, pdf, jpg, jpeg, png, json
 ```
 
 Video formats (`.mp4`, `.mov`, `.avi`, `.mkv`), email formats (`.msg`, `.eml`), GIF (`.gif`), and all other formats are **not supported** and must not appear in `accept`.
@@ -411,7 +338,7 @@ Video formats (`.mp4`, `.mov`, `.avi`, `.mkv`), email formats (`.msg`, `.eml`), 
 
 **Key props to set explicitly:**
 
-- **`accept`** — comma-separated extension list (e.g. `".pdf,.png,.jpg,.jpeg"`). Controls the **browser's file picker dialog only** — the plugin's `fileExt` validation enforces the actual restriction. Always specify `accept` to guide the user; it must be a subset of the plugin's supported extensions (see below) — any extension not in that list will appear in the picker but be rejected on validation.
+- **`accept`** — comma-separated extension list (e.g. `".pdf,.png,.jpg,.jpeg"`). `accept` is only a picker hint: it does not restrict what can be dropped on the field, and the plugin's `fileExt` validation enforces the actual restriction. Keep it a subset of the supported extensions above.
 - **`multiple: true`** — allows multiple files in one field. **Default to `multiple: true` for all file fields** unless the field is explicitly single-file (e.g. a single ID document, single profile photo). Most real-world document uploads benefit from accepting multiples, so the burden is on justifying a single-file field, not on enabling multiple.
 - **`validation: "required"`** — works as expected; field is invalid until at least one file is attached or already uploaded.
 
@@ -474,64 +401,35 @@ $get(score).value * 1 + $get(other).value * 1
 
 ### Conditional Fields
 
-- The **trigger field must have an `id`** — without it, `$get()` can't find it.
-- The **conditional node must have a `key`** — without it, Vue reuses DOM nodes and you get ghost values and rendering bugs.
-- Use `===` not `==`.
-- For OR conditions, repeat `$get()` on each side: `$get(f).value === 'a' || $get(f).value === 'b'`
-- **When multiple mutually exclusive conditional `$el: "div"` sections are siblings** (e.g. different decision types each showing different fields), adding `key` to the wrapper div alone is **not enough**. Every `$formkit` field inside each conditional section must also have a `key` property (use the field's `name` as its `key`). Without this, Vue reuses DOM nodes positionally across sections — a text field at position 3 in section A gets the rendered output of a radio at position 3 in section B, causing wrong input types, ghost values, and broken styling.
-
-**Conditional steps — `if` on a `$formkit: "step"` node** hides the entire step and removes it from the progress bar when the expression is false. Use this whenever a whole topic is only relevant under certain answers (e.g. a Family & Associates step that only applies when the user picked "Tier 4 — family member/close associate" earlier). Prefer this over wrapping every field in the step inside a conditional `$el: "div"` — the latter leaves a stub step in the progress bar with nothing inside it. The step still needs a `key` (because it's a conditional node) and the usual `name`, `label`, `stepInnerClass`.
+- The **trigger field must have an `id`** and the **conditional node must have a `key`** (otherwise Vue reuses DOM nodes and you get ghost values). Use `===`. For OR, repeat `$get()` on each side.
+- **Sibling conditional `$el: "div"` sections** need more than a `key` on the wrapper: every `$formkit` field inside each section also needs a `key` (use its `name`), or Vue reuses DOM nodes positionally across sections and a text field inherits the rendering of a radio.
+- **Conditional steps.** `if` (and `key`, `name`, `label`, `stepInnerClass`) on the `$formkit: "step"` node hides the whole step and removes it from the progress bar. Use it whenever a whole topic depends on an answer; never wrap every field of a step in conditional divs (that leaves a stub step). Example: `"if": "$get(pep_tier).value === 'tier_4'"`.
+- **Checkbox groups cannot be triggers.** A group returns an array, so `=== 'value'` never matches and `.includes()` crashes the app. Use a `radio` for a Yes/No gate.
+- **"Select all that apply" where each option gates its own section:** one bare single `checkbox` per option (no `options`, own `name`/`id`, `!col-span-1`) under a shared `h3`, each gating with `=== true`. It reads as a multi-select, and each box is independently filterable and mappable. This is the canonical BNDRY pattern.
 
 ```json
-{
-  "$formkit": "step",
-  "if": "$get(pep_tier).value === 'tier_4'",
-  "key": "family_and_associates_step",
-  "name": "family_and_associates",
-  "label": "Family & Associates",
-  "stepInnerClass": "grid grid-cols-2 gap-4",
-  "children": [...]
-}
-```
-
-**Checkbox groups cannot be used as conditional triggers.** Checkbox groups return arrays, so `$get(id).value === 'value'` compares an array to a string — it will **never match**. And you cannot use `.includes()` (method chaining crashes the app). If you need a Yes/No toggle that gates other fields, use a `radio` input instead.
-
-**"Select all that apply" where each option gates its own section — use individual single checkboxes, not a checkbox group.** When the source form is a multi-select *and* each selected option needs to reveal its own follow-up fields (e.g. "Who is your business regulated by?" → AUSTRAC / ASIC / AFCA, each unlocking that regulator's licence details), the instinct is one `checkbox` field with an `options` array. That cannot work: a checkbox group returns an array, so no `$get(group).value === 'austrac'` gate will ever fire, and `.includes()` crashes. Do **not** fall back to a stack of separate Yes/No `radio` fields — it reads as an interrogation, not a checklist, and is the wrong UX.
-
-Instead, render **one single-checkbox field per option** (each a bare boolean `checkbox` with no `options` array, its own `name`/`id`, laid out with `!col-span-1` to form a compact 2-column checklist under a shared `$el: "h3"` heading). Visually this is identical to the multi-select the form intended — a "select all that apply" checklist — but because each box is its own boolean field, each one gates its section cleanly with `=== true`, and each becomes an independently filterable/reportable field (often *better* for downstream reporting than a single array field). This is the canonical BNDRY pattern for "multi-select that drives conditionals".
-
-```json
-{ "$el": "h3", "children": "Who is your business regulated by?", "attrs": { "class": "<heading classes> !col-span-2" } },
-{ "$formkit": "checkbox", "name": "regulated_by_austrac", "id": "regulated_by_austrac", "label": "AUSTRAC", "outerClass": "!col-span-1" },
-{ "$formkit": "checkbox", "name": "regulated_by_asic",    "id": "regulated_by_asic",    "label": "ASIC",    "outerClass": "!col-span-1" }
+{ "$formkit": "checkbox", "name": "regulated_by_austrac", "id": "regulated_by_austrac", "label": "AUSTRAC", "outerClass": "!col-span-1" }
 ```
 ```json
 { "$formkit": "step", "if": "$get(regulated_by_austrac).value === true", "key": "austrac_step", "name": "austrac_details", "label": "AUSTRAC", "stepInnerClass": "grid grid-cols-2 gap-4", "children": [ ... ] }
 ```
 
-The gate uses `=== true` (boolean), never `=== 'true'`/`=== 'yes'`/`=== 'austrac'`. Reserve the "fold Other into a checkbox group's options array" guidance below for the case where the options do **not** each need to gate a distinct section — if they do, one boolean field per option is the only thing that works.
+- **Multi-select with "Other".** Do not add a sibling `checkbox`/`radio` gating an "Other (specify)" field (it takes a full grid row and leaves a gap). Fold "Other" into the group's `options`, or always render the specify field. (Use the per-option checkbox pattern above when each option gates a section.)
+- **Single checkbox** (no `options`) returns boolean: `=== true`, never `=== 'true'` or an option value. `radio` and `select` values are always strings.
+- **`$get()` inside repeater children** resolves at form scope, not the row, so intra-row conditionals are not possible in a schema; handle them in the app.
+- **`required` cannot be conditional** (`validation` is static; there is no `requiredIf`). Either put the field inside a conditional wrapper or step that only renders under that answer and mark it `required` there, or make it plainly optional. Corollary: never make `required` an identifier only some entity or answer types have (an ACN on a form that allows sole traders silently blocks them from submitting).
 
-**Multi-select with an "Other" option** — do **not** add a separate sibling `checkbox`/`radio` ("Other method used") above the "specify" text field. That sibling renders as a full grid row with its own label, leaving a visible vertical gap below the main checkbox group, and the checkbox-group-can't-gate-conditionals problem means you can't use the group itself anyway. Two cleaner options:
+### Entity mapping
 
-1. **Fold "Other" into the same options array** of the parent checkbox group (preferred when the "specify" field is short or can be always-visible). The "Other" option is just another value alongside the rest.
-2. **Always render the "specify" text field** unconditionally below the checkbox group. Skipping the gating logic entirely avoids the gap and the array-vs-string footgun.
+A form answer can be written onto the entity's fields through the manual Sync to entity step. Put `"meta": {"entityField": "<path>"}` on the input node (never a top-level key). Custom field paths are `customFieldValues.<group_key>.<field_key>`; native paths are listed by the app's field catalog. The full contract (type matrix, option alignment, recipes, freshness, revisions, limits, verification) is [references/form-field-mapping.md](references/form-field-mapping.md); the rules that bite forms are:
 
-**Single checkbox fields** (no `options` — a bare boolean toggle) return `true` or `false`, not a string. Conditional expressions must use `=== true` (boolean):
-
-```json
-"if": "$get(some_checkbox).value === true"
-```
-
-Do **not** write `=== 'true'` or `=== 'yes'` — the condition will silently never trigger. This is different from `radio` and `select` inputs where values are always strings.
-
-**`$get()` inside repeater children** — `$get()` resolves at the **form/step scope**, not the current repeater row. You cannot use `$get()` to reference a sibling field within the same repeater row. There is no safe way to implement intra-row conditionals in FormKit JSON schemas. If intra-row conditional logic is required, it must be handled at the app level.
-
-**`required` cannot be made conditional in the validation string.** There is no `requiredIf`-style rule that reads another field — `validation` is static per field. So a field that should only be mandatory under some answers has two schema-level options:
-
-1. **Put the field inside a conditional `$el: "div"` / step that only renders under that answer**, and mark it `required` there. When the wrapper is hidden the field isn't rendered, so `required` doesn't block submission (this is exactly how the gated AUSTRAC/ASIC fields work — `required` on them only bites when their step is shown).
-2. **Make it plainly optional** (drop `required`, keep any format `matches`) when it's always visible but only sometimes applicable.
-
-Corollary — **don't make an identifier `required` that only some entity/answer types possess.** Requiring an ACN (companies only) on a form whose `entity_type` includes Sole Trader / Partnership / Trust silently blocks those entities from submitting — they have no ACN to enter. Either gate a `required` copy behind the company-type condition, or make the field optional. The same trap applies to any "everyone fills this" field that's really "only some do".
+- **Design both files together** and write the field map first. Custom field schema first, then forms.
+- **Sync writes only non-empty values** and a blank or hidden answer never clears an old one, so: tick-lists are always visible with `"value": false` (outside any gate); a Yes/No gate is a `radio` with a default of `"no"` (or `required`) mapped to a custom `radio`; dependent dates and notes behind a gate cannot be made fresh, so map the gate too and say in the label that the value is only current when the gate is `yes`.
+- **Yes/No never maps to a bare checkbox** (`no` writes `true`). A multi-select maps to a checkbox-with-options field, never a single value. Free text and numeric option values never map to a date. Decimals need a `NUMBER_TYPE_FLOAT` field.
+- **Option values equal** the custom field's option values, lowercase.
+- Give each mapped group a required **last completed** date, and add the **sync reminder callout** (snippet below); a callout cannot detect or enforce the sync.
+- Field and step `name`s become part of an API once the form has responses: do not rename them casually.
+- Run `scripts/check_form_field_mapping.py`. The app's own mapping check does not flag an unknown destination, a multi-select mapped to a single value or a decimal mapped to an integer field.
 
 ### Computed Display Fields
 
@@ -540,88 +438,35 @@ Corollary — **don't make an identifier `required` that only some entity/answer
 - For banded ratings (Low / Medium / High), use nested `if/then/else` objects in the `children` property of an `$el` div.
 - The full sum expression must be **repeated in every `if` condition** — there is no way to store intermediate values in FormKit schema.
 
+### Backend errors and Vue state
+
+Normalise backend validation errors into FormKit addresses: form-level errors to `node.setErrors(...)`, field-level errors to dot-notation addresses (`group.list.2.name`). In Vue components do not mirror FormKit state into refs or watchers; read `node.value` or `$get(id).value`, and model cross-field behaviour in the FormKit tree before adding event plumbing.
+
 ### Styling Conventions
 
-BNDRY has a **centralised FormKit theme** (documented in [references/bndry-theme-reference.md](references/bndry-theme-reference.md)) that applies Tailwind classes for every `$formkit` input based on its type and section. This theme handles all styling for `$formkit` nodes — schemas must not override it.
+The centralised FormKit theme (documented in [references/bndry-theme-reference.md](references/bndry-theme-reference.md)) styles every `$formkit` node; schemas must not override it.
 
-**Core rules:**
-
-- **No inline `style` attributes** on any schema node. Inline styles override the centralised theme and prevent rolling out fixes and improvements across all schemas.
-- **No custom colours, backgrounds, or borders** on `$formkit` nodes. The theme handles these and must be the single source of truth.
-- **Dark/light mode agnosticism** — schemas must work in both themes. Never hardcode colours that assume light or dark mode. The centralised theme already handles dark mode via Tailwind's `dark:` variants.
-
-**`$el` elements** (divs, headings, paragraphs) are raw HTML — the centralised FormKit theme engine cannot reach them. This is a FormKit limitation, not a design choice. Without explicit classes, `$el` nodes render as unstyled browser-default HTML.
-
-**Section headings** (`$el: "h3"` or `$el: "h2"`) currently need Tailwind classes via `attrs.class` as a workaround for this limitation. Both h2 and h3 use `!block`. All headings are direct step children inside a CSS grid, so they also need `!col-span-2`. The colour tokens must match the theme's label tokens — confirm the current values in references/bndry-theme-reference.md. Example (verify colour tokens against the reference before using):
+- **No inline `style` attributes**, no custom colours, backgrounds or borders on `$formkit` nodes, and nothing that assumes light or dark mode (the theme handles `dark:` variants). Flag a needed visual to the user instead of styling it in a schema.
+- **`$el` nodes are raw HTML** and the theme cannot reach them. Section headings (`h2`, `h3`) therefore carry classes via `attrs.class`: both use `!block`, `!col-span-2`, `mb-1.5` and `formkit-label`, and the colour tokens must match the theme's label tokens (confirm them in references/bndry-theme-reference.md; `h3` after another heading adds `mt-2`). Styling headings through `attrs.class` is the supported pattern; it is not an override of the theme, which cannot reach raw `$el` HTML.
 
 ```json
-{
-  "$el": "h2",
-  "attrs": { "class": "<label-colour-tokens> font-bold <label-dark-tokens> !block mb-1.5 formkit-label !col-span-2" },
-  "children": "Step Title"
-}
+{ "$el": "h2", "attrs": { "class": "<label-colour-tokens> font-bold <label-dark-tokens> !block mb-1.5 formkit-label !col-span-2" }, "children": "Step title" }
 ```
 
-```json
-{
-  "$el": "h3",
-  "attrs": { "class": "<label-colour-tokens> font-bold <label-dark-tokens> !block mb-1.5 mt-2 formkit-label !col-span-2" },
-  "children": "Section Title"
-}
-```
-
-Replace `<label-colour-tokens>` and `<label-dark-tokens>` with the actual text colour and dark mode classes from the heading-classes section of references/bndry-theme-reference.md.
-
-Styling headings via `attrs.class` is the supported pattern for `$el` headings — it is not an override of the centralised theme (which cannot reach raw `$el` HTML).
-
-- Do not wrap headings in a parent `$el: "div"` — use the `h3` directly as a child of the step.
-- If a schema needs visual treatment that the current theme doesn't support, flag it to the user rather than adding inline styles. New styles should be added to the centralised theme, not to individual schemas.
-
-**Spacing for `$el` elements** — because `$el` nodes bypass the theme engine, they have no automatic spacing. Without explicit margin classes, adjacent `$el` elements will run together visually.
-
-- **Intro/instructional text divs** (wrapper `$el: "div"` containing `$el: "p"`) must have `attrs.class: "mb-4 !col-span-2"` to separate them from the fields below and to span both grid columns.
-- **`$el` heading immediately after another `$el` heading** (e.g. h3 after h2) — add `mt-2` to the second heading's class to prevent them running together.
-- **Computed display blocks** — wrap related score/rating elements in a parent `$el: "div"` with `attrs.class: "mt-4 mb-6 !col-span-2"` for visual separation. Use `text-2xl font-semibold` on the value display and `text-sm opacity-70` on helper text for hierarchy.
-
-**`$el` is raw HTML — use real elements, not just `div`/`p`.** Any tag name works (FormKit renders `$el` through Vue's `h()`). Two patterns earn their keep for reference/instructional content:
-
-- **Long reference content → a real list, not a comma run-on.** A sentence like "Sanctioned countries include: A, B, C, … N" crammed into one `$el: "p"` is hard to scan. Use `$el: "ul"` (`list-disc pl-5`) with an `$el: "li"` per item.
-- **Reference content that shouldn't dominate the step → a native `<details>`/`<summary>` disclosure.** `$el: "details"` with an `$el: "summary"` child is a collapsible block with pointer text — no JS, no form state, keyboard-accessible, light/dark safe, collapsed by default (add `"open": true` to start open). Style with utility classes (the theme can't reach `$el`), and keep them to ones the build compiles (`cursor-pointer`, `select-none`, `list-disc`, `pl-5`, `opacity-70`, etc.).
+- Do not wrap headings in a parent `div`; use the heading as a direct step child.
+- **Spacing.** `$el` nodes get no automatic spacing: intro text divs (`div` containing `p`) use `mb-4 !col-span-2`; computed display blocks use a parent `div` with `mt-4 mb-6 !col-span-2` (value `text-2xl font-semibold`, helper text `text-sm opacity-70`).
+- **Real elements work.** Long reference content is a `ul` (`list-disc pl-5`) of `li`, not a comma run-on. Reference content that should not dominate the step is a native `details` with a `summary` child (no JS, collapsed by default, `"open": true` to start open); use only compiled utilities (`cursor-pointer`, `select-none`, `list-disc`, `pl-5`, `opacity-70`).
 
 ```json
-{
-  "$el": "details",
-  "attrs": { "class": "mb-4 !col-span-2" },
-  "children": [
-    { "$el": "summary", "attrs": { "class": "cursor-pointer select-none text-sm font-medium" }, "children": "Which countries and regions are sanctioned?" },
-    { "$el": "ul", "attrs": { "class": "list-disc pl-5 mt-2 text-sm opacity-70 space-y-1" }, "children": [
-      { "$el": "li", "children": "Afghanistan" },
-      { "$el": "li", "children": "Belarus" }
-    ] }
-  ]
-}
+{ "$el": "details", "attrs": { "class": "mb-4 !col-span-2" }, "children": [
+  { "$el": "summary", "attrs": { "class": "cursor-pointer select-none text-sm font-medium" }, "children": "Which countries are sanctioned?" },
+  { "$el": "ul", "attrs": { "class": "list-disc pl-5 mt-2 text-sm opacity-70 space-y-1" }, "children": [ { "$el": "li", "children": "Country A" } ] }
+] }
 ```
 
 ### Validation Messages for Long Labels
 
-FormKit's default `required` message is `"<label> is required."`. When a field's label is a full question or long sentence — common on compliance forms ("Does your business, its Shareholders or Company Directors trade in products or services that originate from…?") — the default message echoes the entire question back, which reads badly.
-
-Override the message per rule with `validationMessages` (an object keyed by rule name):
-
-```json
-{
-  "$formkit": "radio",
-  "name": "sanctioned_trade",
-  "id": "sanctioned_trade",
-  "label": "Does your business … trade in products or services …?",
-  "validation": "required",
-  "validationMessages": { "required": "This question is required" }
-}
-```
-
-Apply this to every **required** field whose label is a question or long sentence (radios, sentence-labelled numbers/text/textarea). **Leave short noun labels on the default** — `"Legal Company Name is required"` is clearer than `"This question is required"` for a plainly-labelled input. Don't blanket every field; the override only earns its place where the label is too long to repeat.
-
-`validationMessages` is per-input — there is no schema-level or form-level inheritance for it (global defaults are not configurable from a schema). For a batch rollout across many fields, edit the JSON with a script that targets fields by `name` rather than hand-editing each — radios share near-identical option blocks, so exact-string edits are error-prone.
+The default `required` message echoes the label ("<label> is required."), which reads badly when the label is a question or a long sentence. For every **required** field with such a label add `validationMessages: { "required": "This question is required" }` (per input; there is no form-level inheritance). Leave short noun labels on the default. For a batch rollout, edit the JSON with a script that targets fields by `name`.
 
 ### Regex in `matches` Validation
 
@@ -645,51 +490,75 @@ FormKit's string-style validation parser has two characters that **cannot appear
 
 For variable-length patterns (e.g. phone numbers), use `*` or `+` quantifiers instead — these are single characters and are not affected.
 
+### Information callouts
+
+For a highlighted notice (a sync reminder, a warning), use a `div` with the app's `alert alert-warning` classes, never amber or other colour utilities: the theme remaps the amber scale and most of it is not compiled. Put the text inside nested `$el` nodes, because a bare string in a `children` array is rejected by the editor lint (`Each FormKit schema node should be a JSON object`), and give the `div` `!col-span-2` like any step child:
+
+```json
+{
+  "$el": "div",
+  "attrs": { "class": "alert alert-warning mt-4 mb-4 !col-span-2" },
+  "children": [{ "$el": "span", "children": [
+    { "$el": "strong", "children": "Sync this form to the record. " },
+    { "$el": "span", "children": "Before you finish, open Form actions, choose Sync to entity and select Update entity." }
+  ] }]
+}
+```
+
+This exact snippet renders as one `div.alert.alert-warning` containing the span, strong and span (checked by mounting it in FormKit under jsdom); the app's editor lint reports nothing for it. `templates/snippets/sync-reminder-callout.json` has the full wording.
+
+### Design notes
+
+- **Multi-select.** A dropdown with `multiple` is fine for capture but cannot gate a section (the value is an array) and cannot map to a single value. For options that each open a section use one bare checkbox per option.
+- **Outcome versus next steps.** Keep the process outcome (a dropdown) separate from the follow-up actions (a tick-list); one list for both mixes "what was decided" with "what happens next".
+- **Always-needed questions stay outside conditional steps.** Anything that must be answered or stay fresh does not belong inside an `if` step or wrapper.
+- **Reuse option lists** across sibling forms: define the list once in the field map and emit it everywhere, so values cannot drift.
+- **Names are an API.** Once a form has responses, renaming a field or step `name` orphans saved data and any mapping, report or rule that reads it.
+
+### Snippets
+
+`templates/snippets/` holds one file per reusable pattern. Each has `formNodes` (paste into a step), `customFieldGroup` (the matching custom field JSON, ready for the custom field schema) and `notes`; the mapping line, default and option values already agree. They are tested with both validators by `scripts/test_snippets.py`.
+
+| File | Pattern |
+|---|---|
+| `yes-no-gate.json` | Yes/No radio with default, gating a date and notes |
+| `next-steps-tick-list.json` | One bare checkbox per next step, with an "Other" tick and detail |
+| `outcome-dropdown-with-other.json` | Outcome dropdown mapped to a custom select, with an "Other" detail |
+| `date-range.json` | Two dates side by side |
+| `completed-by-pair.json` | Completed by and last completed date |
+| `sync-reminder-callout.json` | The sync reminder callout (no mapping) |
+
 ### Known Failure Modes
 
-Every one of these is a real failure mode. Ordered from worst to least bad.
+Symptom first, worst to least bad. The rule behind each is in the checklist and the reference above.
 
-| Failure | Cause | Fix |
-|---|---|---|
-| Form save fails before request leaves the browser | Schema root is a JSON object (`{ "$formkit": "multi-step", ... }`) instead of a JSON array — the platform only accepts an array root, so the save is rejected before the request leaves the browser and the user sees only a generic "Error creating form" toast | Wrap the schema root in `[ ... ]`. Even a form with a single root multi-step node must be `[ { "$formkit": "multi-step", ... } ]` |
-| App freezes (infinite loop) | `$formkit` input with computed `value` expression | Use `$el` divs for all computed displays |
-| App crashes (no error) | Method chaining after `.value` (e.g. `.includes()`) | Restructure logic — use equality checks or separate fields |
-| Regex validation never matches | Curly-brace quantifiers (`{4}`, `{9,12}`) in `matches` regex — FormKit's expression parser consumes the braces instead of passing them to the regex engine | Rewrite without curly braces: repeat `\d` explicitly or use `*`/`+` quantifiers |
-| Regex validation rejects all input | Pipe `\|` used for alternation (e.g. `(\+?61\|0)`) inside `matches` regex — the validation parser splits on `\|` as a rule separator, producing two broken partial rules | Restructure without pipes: use character classes `[ab]`, optional segments `\+?\d`, or separate the logic |
-| Conditionals silently broken | Used `$field_name` instead of `$get(id).value` | Always use `$get()` |
-| `$get()` returns undefined | Trigger field missing `id` property | Add `id` to every field used in expressions |
-| Fields show wrong data | Conditional node missing `key` property | Add `key` to every conditional node |
-| Fields render as wrong input type across conditional sections | Multiple mutually exclusive conditional `$el: "div"` siblings — wrapper divs have `key` but child `$formkit` fields do not. Vue reuses child DOM nodes positionally across sections | Add `key` (matching `name`) to every `$formkit` field inside each conditional wrapper div, not just the wrapper itself |
-| Arithmetic returns NaN | Numeric values stored as strings without `* 1` cast | Cast with `* 1` in every arithmetic expression |
-| Arithmetic returns NaN (undefined) | Scoring selects with no default value — `$get(id).value` returns `undefined`, `undefined * 1 = NaN` | Set `value: "0"` on the select so the value is never undefined |
-| Expression renders as literal text | `children` string starts with `(` instead of `$:` — FormKit treats it as plain text | Ensure `children` expressions always start with `$:`. Never use `\|\| 0` wrappers that add leading parentheses |
-| Checkbox group conditional never triggers | Checkbox group used as conditional trigger — `$get(id).value === 'value'` compares array to string, always false | Use `radio` for Yes/No toggles. For multi-select with "Other", fold "Other" into the options array or render the "specify" text field unconditionally |
-| "Select all that apply" checklist can't gate its sections (or reads as a stack of Yes/No questions) | Author used one checkbox *group* (array — can't gate) or fell back to N separate Yes/No `radio` fields (clunky UX) when each option needs to reveal its own follow-up section | Render one **single-checkbox** field per option (bare boolean, own `name`/`id`, `!col-span-1` under a shared `h3`) — looks like the intended multi-select checklist, each box gates its section with `=== true`, and each is independently filterable |
-| Visible gap below checkbox group | Separate `checkbox`/`radio` sibling ("Other method used") placed above an "Other — specify" text field to gate it — the sibling consumes a full grid row with its own label, leaving an awkward gap below the main checkbox group, and it doesn't actually work as a gate when the group is a checkbox (array vs string) | Fold "Other" into the parent checkbox group's `options` array, or drop the gate entirely and show the "specify" text field unconditionally |
-| Entire topic only relevant under one answer leaves a stub step | Author wrapped every field inside a step in conditional `$el: "div"` blocks — the step still appears in the progress bar with no visible content when the condition is false | Put `if` directly on the `$formkit: "step"` node (with a `key`) — FormKit Pro multi-step hides the step and removes it from the progress bar |
-| Single checkbox conditional never triggers | `$get(id).value === 'true'` (string) on a single checkbox — single checkboxes return boolean `true`/`false`, not a string | Use `=== true` (boolean) in conditionals on single checkbox fields |
-| `$get()` inside repeater returns wrong value | `$get()` inside repeater children resolves at form/step scope, not the current row — references the wrong field | No intra-row conditionals in JSON schemas; handle at app level if required |
-| Currency displayed as raw number | Monetary field uses `$formkit: "number"` or `"text"` — no currency symbol, no locale formatting | Use `$formkit: "currency"` with `currency: "AUD"`, `displayLocale: "en-AU"`, `decimals: 2`, `minDecimals: 2`, `min: 0` |
-| Date input rendered as browser-native (poor UX) | `$formkit: "date"` used — inconsistent mobile rendering, no BNDRY theming, ISO string output | Replace with `$formkit: "datepicker"` with standard BNDRY config (`clearable`, `format.date long`, `overlay`, `pickerOnly`, `sequence day`) |
-| Date+time datepicker completely non-interactive | `format.time: "2-digit"` — not a valid datepicker time format value. Causes the field to lock entirely: no typing, no picker, nothing. Affects fields with `sequence: ["day", "time"]` | Use `format.time: "short"` for all date+time datepicker fields |
-| File double-validation errors | `fileExt`, `fileSize`, or `fileUpload` added manually to `validation` string — BNDRY's file handling already applies these automatically | Remove manual file validation rules; the plugin handles them |
-| File rejected despite being in `accept` list | `accept` includes an extension not in the plugin's supported list (e.g. `.mp4`, `.mov`, `.gif`, `.msg`, `.eml`) — the browser picker shows the file as selectable but `fileExt` validation rejects it on upload | Only use extensions from the plugin's supported list: `doc, docx, ppt, pptx, xls, xlsx, csv, txt, odt, ods, odp, pdf, jpg, jpeg, png` |
-| Fields have no grid placement | `stepInnerClass` missing from step — `!col-span-1`/`!col-span-2` on fields have no effect without a CSS grid parent | Add `stepInnerClass: "grid grid-cols-2 gap-4"` to every step |
-| Read-only review step renders blank, no error | The whole form (or a block of fields) is wrapped in an `$el: "div"` — layout-only or conditional — instead of a proper `step`/field structure. Every field nested in the wrapper goes missing from the review, even though the plain edit form renders fine | Remove the wrapper div; use `!col-span-1`/`!col-span-2` on fields directly, put the grid on a `step`, and use `if`+`key` on the step itself instead of wrapping its content in a conditional div |
-| Fields span wrong width | `$formkit` field missing `outerClass` with `!col-span-1`/`!col-span-2` | Add `outerClass: "!col-span-2"` or `"!col-span-1"` to every direct-step-child field — do not include `!max-w-none` (the theme's global outer already handles `max-w-none` for all `$formkit` inputs) |
-| `$el` elements bleed to full row or collapse | `$el` node (heading, description div, conditional wrapper) missing `!col-span-2` in `attrs.class` — renders in a single grid column | Append `!col-span-2` to `attrs.class` on every `$el` direct step child |
-| `$el` elements run together | Adjacent `$el` nodes (headings, text divs) have no automatic spacing from the theme engine | Add `mb-4 !col-span-2` to intro text wrapper divs, `mt-2` to h3 after h2, `mt-4 mb-6 !col-span-2` to computed display blocks |
-| Adjacent headings concatenate into one line | `$el` heading with `!inline-flex` directly followed by another `$el` heading — both are inline-flex siblings so they flow side by side | Use `!block` on all h2 and h3 elements (not `!inline-flex`) |
-| Unstyled section headings | `$el` headings (h2/h3) without Tailwind classes — the theme engine cannot reach `$el` nodes | Add the standard heading classes via `attrs.class` (see references/bndry-theme-reference.md for the tokens) |
-| Invisible/unreadable elements | Inline `style` attributes with hardcoded colours that assume light or dark mode | Remove inline styles — rely on the centralised FormKit theme |
-| Repeater `validation` silently ignored | `validation: "required"` (or any rule) set directly on a repeater node — FormKit does not apply validation to the repeater wrapper itself, so the field always passes regardless of row count | Remove `validation` from the repeater node; use `min: 1` to require at least one entry |
-| Dead markup / empty divs | Remnant `$el` divs left after stripping custom UI (e.g. progress bars) — render as invisible empty elements | Remove empty `$el` nodes that have no children, attrs, or conditional logic |
-| Sub-sections within a step | Multiple `$el: "h3"` headings in one step dividing it into separate topics — makes the step unfocused, harder to read, and the progress bar loses meaning | Split each topic into its own step with a single heading |
-| Verbose intro blocks | Multi-paragraph instructional text inconsistent with other schemas | Condense to a single concise paragraph |
-| Field name collides with step name | A field `name` matches a step `name` in the same multi-step form (e.g. step named `incident_details` and a textarea in another step also named `incident_details`) — FormKit's scope resolution can confuse the two nodes, causing wrong `$get()` resolution and garbled submitted data structure | Rename the field to something distinct (e.g. `incident_description`) — step names win the namespace |
-| Saved form data lost on reload | `$formkit: "multi-step"` node has no `name` — FormKit auto-assigns an incrementing key (`multi-step_1`, `multi-step_2`, etc.) on each mount. Data saved under `multi-step_2` won't be found when the form remounts as `multi-step_1`, so the form appears blank | Add a stable `name` to the multi-step node (e.g. `"name": "incident_uar"`) so saved data is always keyed consistently |
-| Datepicker rejects valid dates | Hardcoded `maxDate` or `minDate` on a datepicker (e.g. `"maxDate": "2002-12-31"` on a DOB field intended to enforce 18+) — the constraint becomes stale as time passes and blocks legitimately valid dates | Do not use hardcoded date bounds as age gates. Remove `maxDate`/`minDate` unless the field genuinely requires a fixed calendar boundary (e.g. "date must be before 2025-01-01"). Age-based validation belongs in application logic, not the schema |
-| Signature canvas doesn't render or scale | `$formkit: "signature"` placed inside a `repeater` — canvas scaling doesn't work correctly within repeater rows | Place signature fields as direct step children, not inside repeaters |
-| Schema class does nothing (e.g. progress bar won't hide) | A utility class used only in schema JSON — `tabsClass: "!hidden"`, an arbitrary variant, a one-off colour — isn't in BNDRY's compiled stylesheet, so the rule was never generated and the class is inert (no error) | Use a class documented in references/bndry-theme-reference.md, or ask BNDRY to enable the class for schemas. Don't debug by re-reading the schema — the schema is fine; the CSS is missing |
-| Validation error echoes the whole question | Default `required` message is `"<label> is required."`; on a sentence/question label it repeats the entire question | Add `validationMessages: { "required": "This question is required" }` to that field (keep short noun labels on the default) |
-| An entity type can't submit | A `required` identifier that only some `entity_type`s possess (e.g. ACN required, but Sole Trader/Partnership/Trust selected) blocks those users — they have nothing valid to enter | `required` can't be conditional in the validation string; gate a required copy behind an `if` for the applicable types, or make the field optional |
+| Symptom | Cause and fix |
+|---|---|
+| Form save fails before the request leaves the browser (`cannot decode message google.protobuf.ListValue from JSON object`) | Root is an object; wrap it in `[ ... ]` |
+| "Each FormKit schema node should be a JSON object" | A bare string in a `children` array; nest the text in an `$el` span |
+| App freezes (infinite loop) | `$formkit` input with a computed `value`; use `$el` divs |
+| App crashes with no error | Method chaining after `.value`; use equality checks |
+| Regex validation never matches / rejects all input | `{n}` quantifier or `\|` alternation in `matches`; spell the pattern out |
+| Conditionals never fire | `$field_name` used instead of `$get(id).value`; trigger has no `id`; single checkbox compared with `'true'` instead of `=== true`; a checkbox group used as the trigger |
+| Fields show wrong data or wrong input type across conditional sections | Conditional node or its `$formkit` children missing `key` |
+| Arithmetic returns NaN | Select values not cast with `* 1`, or a scoring select with no default `value: "0"` |
+| Expression renders as literal text | `children` string does not start with `$:` (for example a `\|\| 0` wrapper) |
+| Gap below a checkbox group; stub step in the progress bar | A sibling checkbox gating "Other"; whole step wrapped in conditional divs (put `if` and `key` on the step) |
+| `$get()` in a repeater row returns the wrong value | `$get()` resolves at form scope; no intra-row conditionals |
+| Currency shows as a raw number; date input looks native; date+time picker is non-interactive | Use `currency` with AUD config; `datepicker` with standard config; `format.time: "short"` |
+| Datepicker rejects valid dates | Hardcoded `maxDate`/`minDate` used as an age gate |
+| File double-validation errors / file rejected despite being in `accept` | `fileExt`/`fileSize`/`fileUpload` in `validation`; `accept` lists an extension outside the supported 16 |
+| Fields lose grid placement or span the wrong width | Step missing `stepInnerClass`; direct child missing `!col-span-1`/`!col-span-2` |
+| Review/"Form Summary" step is blank | Fields nested in an `$el: "div"` (layout-only or conditional) are invisible to it; remove the wrapper |
+| `$el` elements run together, concatenate or are unstyled | Add `mb-4`, `mt-2`, `!block` and the standard heading classes |
+| Schema class does nothing | Utility never compiled into BNDRY's stylesheet; use a class from the safe set in references/bndry-theme-reference.md |
+| Saved form data lost on reload | Multi-step root has no stable `name` |
+| Field name collides with a step name | Rename the field |
+| Repeater `validation` ignored; signature canvas broken in a repeater | Use `min: 1`; signature must be a direct step child |
+| Validation error echoes the whole question | Add `validationMessages: { "required": "This question is required" }` |
+| An entity type can't submit | `required` on an identifier only some types have; gate it or make it optional |
+| Sync reports "skipped" for a mapped answer | Option values differ from the custom field's, or the types are incompatible (type matrix) |
+| Sync fails with `unexpected additional properties` | The entity is pinned to an older custom field schema revision; use the entity's Migrate button |
+| Sync writes `true` for a "No" answer | A Yes/No radio mapped to a bare checkbox; map it to a custom `radio` |
+| A later review leaves an earlier answer on the entity | Blank or hidden answers never clear; make ticks visible with `false`, default the gate, add a last-completed date |
+| "Save with schema warnings?" on a form with a `currency` input | Known false positive (fields "usually need options") |

@@ -19,6 +19,7 @@ Each skill directory contains:
 SKILL.md         # Required — YAML frontmatter + instructions
 references/      # Supporting docs loaded on demand
 templates/       # Starter files / examples
+scripts/         # Optional — validators and checks, run with python3
 ```
 
 ## CI

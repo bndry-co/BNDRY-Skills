@@ -2,28 +2,28 @@
   "groups": [
     {
       "key": "business_profile",
-      "label": "Business Profile",
+      "label": "Business profile",
       "fieldDefinitions": [
         {
           "key": "business_purpose",
-          "label": "Business Purpose / Description",
+          "label": "Business purpose / description",
           "helpText": "What the business does, its products or services, and how it generates revenue.",
           "textarea": {}
         },
         {
           "key": "date_trading_commenced",
-          "label": "Date Operations / Trading Commenced",
+          "label": "Date operations / trading commenced",
           "helpText": "The date the business began trading, which may differ from its registration date.",
           "date": {}
         },
         {
           "key": "target_market",
-          "label": "Target Market",
+          "label": "Target market",
           "text": {}
         },
         {
           "key": "use_case",
-          "label": "Use Case",
+          "label": "Use case",
           "text": {}
         },
         {
@@ -33,7 +33,7 @@
         },
         {
           "key": "acnc_number",
-          "label": "ACNC Number",
+          "label": "ACNC number",
           "helpText": "Only applicable if the organisation is registered as a charity or not-for-profit.",
           "text": {}
         }
@@ -41,11 +41,11 @@
     },
     {
       "key": "operations",
-      "label": "Operations & Cross-Border",
+      "label": "Operations & cross-border",
       "fieldDefinitions": [
         {
           "key": "offshore_operations",
-          "label": "Offshore Operations",
+          "label": "Offshore operations",
           "helpText": "Are any employees or outsourced staff located outside of Australia?",
           "radio": {
             "options": [
@@ -56,13 +56,13 @@
         },
         {
           "key": "countries_of_operation",
-          "label": "Countries of Operation",
+          "label": "Countries of operation",
           "helpText": "Which countries are those employees or staff located in?",
           "text": {}
         },
         {
           "key": "facilitates_cross_border",
-          "label": "Facilitate Cross-Border Transactions?",
+          "label": "Facilitate cross-border transactions?",
           "radio": {
             "options": [
               { "value": "yes", "label": "Yes" },
@@ -72,18 +72,18 @@
         },
         {
           "key": "cross_border_countries",
-          "label": "Countries of Cross-Border Transactions",
+          "label": "Countries of cross-border transactions",
           "text": {}
         }
       ]
     },
     {
       "key": "payment_solutions",
-      "label": "Payment Solutions",
+      "label": "Payment solutions",
       "fieldDefinitions": [
         {
           "key": "payin_solutions",
-          "label": "Payin / Collection Solutions",
+          "label": "Payin / collection solutions",
           "checkbox": {
             "options": [
               { "value": "visa_mastercard", "label": "Visa/Mastercard" },
@@ -92,27 +92,27 @@
               { "value": "pipu", "label": "PiPu" },
               { "value": "bpay", "label": "BPay" },
               { "value": "payto", "label": "PayTo" },
-              { "value": "direct_debit", "label": "Direct Debit" },
-              { "value": "payouts_only", "label": "N/A (Payouts only)" }
+              { "value": "direct_debit", "label": "Direct debit" },
+              { "value": "payouts_only", "label": "N/A (payouts only)" }
             ]
           }
         },
         {
           "key": "payout_solutions",
-          "label": "Payout / Disbursement Solutions",
+          "label": "Payout / disbursement solutions",
           "checkbox": {
             "options": [
               { "value": "npp", "label": "NPP" },
               { "value": "npp_ifti", "label": "NPP (IFTI)" },
               { "value": "bpay", "label": "BPay" },
-              { "value": "direct_credit", "label": "Direct Credit" },
-              { "value": "payins_only", "label": "N/A (Payins only)" }
+              { "value": "direct_credit", "label": "Direct credit" },
+              { "value": "payins_only", "label": "N/A (payins only)" }
             ]
           }
         },
         {
           "key": "transaction_limit_cards",
-          "label": "Transaction Limit (Cards Only)",
+          "label": "Transaction limit (cards only)",
           "helpText": "Amount in AUD.",
           "number": {
             "min": 0,
@@ -128,22 +128,22 @@
       "fieldDefinitions": [
         {
           "key": "aan",
-          "label": "AUSTRAC Account Number",
+          "label": "AUSTRAC account number",
           "text": {}
         },
         {
           "key": "registration_number",
-          "label": "AUSTRAC Registration Number",
+          "label": "AUSTRAC registration number",
           "text": {}
         },
         {
           "key": "registration_type",
-          "label": "AUSTRAC Registration Type",
+          "label": "AUSTRAC registration type",
           "text": {}
         },
         {
           "key": "registration_date_of_issue",
-          "label": "AUSTRAC Registration Date of Issue",
+          "label": "AUSTRAC registration date of issue",
           "date": {}
         }
       ]

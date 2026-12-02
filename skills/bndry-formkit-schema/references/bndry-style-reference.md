@@ -97,8 +97,8 @@ The Australian Privacy Principles (APPs) are a defined term — capital `A` and 
 
 Write a customer's name as the customer writes it. Check the ABN lookup or their own website if uncertain.
 
-- `South Juniors` — initial caps, two words.
-- `Castle Hill RSL` — initial caps, `RSL` all caps.
+- `Example Leagues Club` — initial caps, one word each.
+- `Sample Harbour RSL` — initial caps, `RSL` all caps.
 - If a customer uses unusual capitalisation (e.g. `iiNet`, `nbn co`), keep their style.
 
 ### Identity documents

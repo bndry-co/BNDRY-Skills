@@ -1,0 +1,82 @@
+{
+	"groups": [
+		{
+			"key": "process_review",
+			"label": "Most recent process review",
+			"fieldDefinitions": [
+				{
+					"key": "last_completed_date",
+					"label": "Review last completed",
+					"helpText": "Date the most recent review form was completed. Use it to judge how current the other values in this group are.",
+					"date": {}
+				},
+				{
+					"key": "completed_by",
+					"label": "Review completed by",
+					"text": {}
+				},
+				{
+					"key": "outcome",
+					"label": "Review outcome",
+					"select": {
+						"options": [
+							{
+								"value": "no_action",
+								"label": "No action required"
+							},
+							{
+								"value": "further_review",
+								"label": "Further review"
+							},
+							{
+								"value": "escalated",
+								"label": "Escalated"
+							},
+							{
+								"value": "other",
+								"label": "Other"
+							}
+						]
+					}
+				},
+				{
+					"key": "follow_up_required",
+					"label": "Review follow-up required",
+					"radio": {
+						"options": [
+							{
+								"value": "yes",
+								"label": "Yes"
+							},
+							{
+								"value": "no",
+								"label": "No"
+							}
+						]
+					}
+				},
+				{
+					"key": "next_review_date",
+					"label": "Next review date",
+					"helpText": "Only current when follow-up required is yes.",
+					"date": {}
+				},
+				{
+					"key": "conduct_review",
+					"label": "Next step: conduct a review",
+					"checkbox": {}
+				},
+				{
+					"key": "request_documents",
+					"label": "Next step: request documents",
+					"checkbox": {}
+				},
+				{
+					"key": "escalate",
+					"label": "Next step: escalate",
+					"checkbox": {}
+				}
+			]
+		}
+	]
+}

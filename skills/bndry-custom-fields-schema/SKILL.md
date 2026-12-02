@@ -1,7 +1,8 @@
 ---
 name: bndry-custom-fields-schema
-description: Generate BNDRY custom field schemas (JSON) from freeform notes, lists, or CSVs describing fields to add to Individual, Company, or Trust entities in BNDRY. Use whenever the user mentions custom fields, extending the BNDRY data model, adding fields to entities, CustomFieldSetting, CustomFieldSchema, or pastes a CSV/list of fields they want to capture. Also trigger when someone says "add a custom field for X in BNDRY", "extend the individual entity with Y", "I need a schema for Z in our tenant", or asks to write JSON that will be pasted into BNDRY's Settings page. The output is a `CustomFieldSchema` JSON object (a top-level `groups` array) ready to paste into BNDRY's Settings UI.
+description: Generate BNDRY custom field schemas (JSON), designed together with the forms that fill them, from freeform notes, lists, or CSVs describing fields to add to Individual, Company, or Trust entities in BNDRY. Use whenever the user mentions custom fields, extending the BNDRY data model, adding fields to entities, CustomFieldSetting, CustomFieldSchema, or pastes a CSV/list of fields they want to capture. Also trigger when someone says "add a custom field for X in BNDRY", "extend the individual entity with Y", "I need a schema for Z in our tenant", or asks to write JSON that will be pasted into BNDRY's Settings page. The output is a `CustomFieldSchema` JSON object (a top-level `groups` array) ready to paste into BNDRY's Settings UI.
 argument-hint: "[schema-json-or-csv-or-description] [--audit | --build]"
+compatibility: Python 3 (standard library) runs the bundled validator.
 ---
 
 # BNDRY custom field schema generator
@@ -10,7 +11,9 @@ This skill generates and audits `CustomFieldSchema` JSON for BNDRY entities (Ind
 
 Before building, consult `references/references.md` — it is the bundled source of truth for available field types, validation rules, and JSON encoding. Do not proceed without reading it.
 
-**What custom fields are for:** extending entity data with fields that BNDRY doesn't capture natively. Before adding a field, consider whether it's already captured via core entity fields, registrations, contacts, tags, risk details, activity logs, notes, or forms. Custom fields are for structured data that genuinely has no home elsewhere.
+**What custom fields are for:** extending entity data with fields that BNDRY doesn't capture natively. Before adding a field, consider whether it's already captured via core entity fields, registrations, contacts, annotations, external ids, tags, risk details, activity logs, notes, or forms. Custom fields are for structured data that genuinely has no home elsewhere.
+
+**Custom fields and forms are designed together.** Values usually arrive through a form (`meta.entityField` plus a manual Sync to entity step), so the field types, option values and freshness rules depend on the form. Read [references/form-field-mapping.md](references/form-field-mapping.md) before planning, and use the `bndry-formkit-schema` skill for the form side.
 
 ---
 
@@ -42,7 +45,7 @@ If the operator provides both an existing schema and new requirements (e.g. "upd
 
 **Never remove a field from the existing schema** as part of this workflow unless the operator has explicitly approved its removal. Fields that look stale, redundant, or off-style still get carried forward — flag them in the summary instead. If you genuinely cannot fix a malformed field without removing it, ask the operator before acting.
 
-Tell the operator: "I'll audit your existing schema first, then build a revised version incorporating the existing fields and your new requirements. I won't drop any of your existing fields unless you tell me to." If the operator has not pasted their existing schema, ask for it before proceeding.
+Tell the operator: "I'll audit your existing schema first, then build a revised version incorporating the existing fields and your new requirements. I won't drop any of your existing fields unless you tell me to." If the operator has not pasted their existing schema, ask for it before proceeding, and ask for the **live** schema from Settings (a paste replaces the whole schema, so a stale copy silently drops fields). Treat an update as additions only: renaming a key or changing a type strands values already written (see Revisions and migration).
 
 ---
 
@@ -51,6 +54,9 @@ Tell the operator: "I'll audit your existing schema first, then build a revised 
 Before writing or auditing any JSON:
 
 - Confirm the entity type: `individual`, `company`, or `trust`. If not stated, ask — do not default.
+- **Ask for the forms first.** If forms will fill these fields, get them (or their field lists) and design both together: write the field map from [form-field-mapping.md](references/form-field-mapping.md) section 9 before any JSON, with one group per form and a "last completed" date in each.
+- **Propose in tiers**: the minimum the customer will filter on or a CEL rule will read, then extras. Every field must be fillable from a form input, an import or an API write; a field nothing fills stays empty.
+- **Ask once which label case to use** (group, field and option labels) and recommend sentence case; use it if the user does not choose. Apply the same case in the forms.
 - Confirm field groupings, types, required/optional status, and any validation the user wants
 - If a CSV or list is provided, read it fully before asking questions — only ask about things that are genuinely ambiguous after reading
 - If requirements are ambiguous, ask one consolidated clarifying question before generating
@@ -101,7 +107,13 @@ Schema build checklist:
 - [ ] Output shape is { "groups": [...] } — not wrapped in { "name": ..., "schema": { ... } }
 - [ ] Optional fields explicitly called out in summary
 - [ ] Unsupported requests noted in summary with alternatives offered
-- [ ] Output JSON validated by running it through jq or python3 (see post-generation validation step below)
+- [ ] Output JSON validated with `scripts/validate_custom_fields.py` (see post-generation validation below) and every REJECTED or SILENT finding fixed
+- [ ] Field map written, one group per form, a required "last completed" date in each mapped group (form-field-mapping.md)
+- [ ] Types chosen for the form inputs that fill them: a Yes/No gate is a `radio` (never a bare checkbox); a tick-list where each tick is filtered or gates a section is one bare `checkbox` per option; amounts with cents are `number` with `NUMBER_TYPE_FLOAT`; option values are lowercase and identical to the form's
+- [ ] No `required` rule and no other rules on a field a form writes (a required rule makes the whole group required at the root)
+- [ ] `number` fields: integer unless `numberType` is `NUMBER_TYPE_FLOAT`; a decimal sent to an integer field fails the whole save
+- [ ] Labels use the case agreed at planning, consistently, and match the forms; `helpText` at most 500 characters
+- [ ] Keys are stable (frozen before the first production sync); a changed schema is additions only, with the migration impact stated in the summary
 
 ---
 
@@ -143,18 +155,23 @@ If no violations are found, output: **"Schema is valid — safe to paste."** Do 
 - `repeater.minItems` > `repeater.maxItems`
 - `file` field with any `accept` entry not in the supported set (`.doc`, `.docx`, `.ppt`, `.pptx`, `.xls`, `.xlsx`, `.csv`, `.txt`, `.odt`, `.ods`, `.odp`, `.pdf`, `.jpg`, `.jpeg`, `.png`, `.json`) or missing the leading `.`
 - `file` field with more than 40 entries in `accept`
+- Group with no `fieldDefinitions` (a group needs 1 to 100), `helpText` over 500 characters, a label over 255 characters
+- Any unknown key on a group or field (the schema allows no additional properties), including sub-groups
 
 **Silent bugs:**
+- A `required` rule (or any rule) on a field a form writes: it makes the whole group required at the root, so a sync from one form fails for entities without the group, and a value that breaks a rule fails the whole entity save
+- A `number` field fed decimals (currency, percentages) without `NUMBER_TYPE_FLOAT`: the whole save fails
+- Option values that differ from the form's option values (the value is skipped at sync), or a Yes/No question typed as a bare `checkbox`
+- A group that has no "last completed" date, or a dependent field with no gate field next to it: stale values look current
 - Any date comparison validation rule (doesn't exist — BNDRY will reject the rule but may not surface a clear error)
 - Any conditional logic attempt in the schema (not supported — fields silently always render)
 - Any cross-field validation other than `confirm` (not supported)
 - `repeater.minItems` or `repeater.maxItems` set to values outside 0–100
 
 **Cosmetic / conventions:**
-- Group label not in Title Case
-- Field label not in Title Case
+- Group, field or option labels not in the case agreed at planning (default sentence case), or a different case from the forms' labels
 - `helpText`, `placeholder`, or `$el` heading text breaches the BNDRY style reference (see `references/bndry-style-reference.md`) — sentence case, no full stops inside acronyms, no double spaces, Australian English, no banned filler phrases
-- Key not following label-derived convention (lowercase, non-word chars replaced with `_`)
+- Key not following a label-derived convention is **not** a finding: keys must be valid, unique and stable, and a key that differs from its label is fine (and often better). Only flag a key that is misleading, or one that changed from an earlier revision.
 
 ---
 
@@ -165,28 +182,13 @@ If no violations are found, output: **"Schema is valid — safe to paste."** Do 
 
 ### Post-generation JSON validation
 
-After generating the JSON block, validate it before presenting it to the operator. Run:
+After generating the JSON block, write it to a file and run the validator before presenting it:
 
 ```bash
-echo '<generated_json>' | jq . > /dev/null
+python3 scripts/validate_custom_fields.py <schema.json>
 ```
 
-Or write to a temp file and validate:
-
-```bash
-cat > /tmp/bndry_schema_output.json << 'EOF'
-<generated_json>
-EOF
-jq . /tmp/bndry_schema_output.json > /dev/null
-```
-
-If `jq` is not available, fall back to:
-
-```bash
-python3 -c "import json, sys; json.load(open('/tmp/bndry_schema_output.json')); print('valid')"
-```
-
-If validation fails, attempt to fix the output. If the fix succeeds, re-validate before presenting. If the JSON cannot be fixed, present it anyway with a prominent warning: "⚠ JSON validation failed — this output may be malformed. Please run it through https://jsonlint.com before pasting into BNDRY Settings." If validation passes, proceed to output.
+It checks the root shape, structural names, key and label rules, type branches, rule names, options, repeaters, file types, every limit, and label case (`--label-case sentence|title|any`, default sentence). Fix every REJECTED and SILENT finding and re-run; mention NOTE and COSMETIC findings in the summary. For forms that fill the fields, also run `python3 ../bndry-formkit-schema/scripts/check_form_field_mapping.py --fields <schema.json> <form.json> ...` (see form-field-mapping.md section 10). If the validator cannot run, check the JSON parses with `python3 -c "import json,sys; json.load(open(sys.argv[1]))" <file>` (or `jq .`) and say the full validation was skipped. If the JSON cannot be fixed, present it with a prominent warning: "⚠ Validation failed — this output may be rejected by BNDRY Settings."
 
 ### Build mode pre-paste instructions
 
@@ -195,8 +197,10 @@ After the JSON block, always include these instructions prominently before the s
 ```
 ⚠ Before pasting:
 1. Run Audit mode on this output — paste the JSON above back into this conversation with no other instructions.
-2. Save your current schema from BNDRY Settings before replacing it — BNDRY does not version custom field schemas and there is no undo.
-3. If BNDRY rejects the schema after pasting, your previous schema is still active — nothing is lost.
+2. Read the live schema from BNDRY Settings first and keep a copy: a paste replaces the whole schema, and every save creates a new revision.
+3. Paste this custom field schema first, then the forms that map onto it, then run one Sync to entity per form on a non-production tenant.
+4. Entities written under an older revision keep it. A field added or renamed later fails to sync to them with "unexpected additional properties" until someone selects Migrate on that entity's edit page (it keeps values whose group key, field key and type still match). Freeze keys before the first production sync and add fields only as additions.
+5. If BNDRY rejects the schema after pasting, your previous schema is still active — nothing is lost.
 ```
 
 ### Build mode summary
@@ -209,6 +213,9 @@ After the pre-paste instructions, always include:
 - Any assumptions made (e.g. "I set `risk_score` as integer 1–10; say the word if you want floats")
 - **An explicit list of fields left optional** — phrase it: "I left these fields optional (you didn't mark them required): X, Y, Z. Tell me if any should be required." Silent optional-ness is a common source of schema bugs.
 - **Unsupported requests** — anything requested that couldn't be honoured, with alternatives: e.g. "You asked for 'must be 18 or older' on date of birth — date comparison rules don't exist. I left it as an optional date field. Use a `number` age field with `min`/`max` if you need validation."
+- **Migration impact**: for an update, say whether any existing key was renamed, retyped or removed (it should be none) and how many entities hold values for it; additions only otherwise
+- **Field map** (custom field to form input, with the form's step, name, gate and default) and the **paste order**
+- **Fields that can go stale and how they are paired** (each gated value with its gate, and the group's last-completed date)
 - Anything to double-check (regex patterns, option values, derived keys)
 
 For schemas longer than ~100 lines, also save a `.json` file and present it: on claude.ai save to `/mnt/user-data/outputs/` and call `present_files`; in local runtimes (Claude Code, Claude Desktop) write it to a local folder such as `~/Downloads/` and give the user the path.
@@ -225,20 +232,23 @@ Pick the most specific type that fits. A user saying "phone number" should get `
 |---|---|
 | "name", "description", "note" (one-liner), "reference number", "ID" | `text` |
 | "description" (long), "comments", "notes" (multi-line), "address block" | `textarea` |
-| "age", "amount", "count", "percentage", "score" | `number` |
+| "age", "count", "score" | `number` (integer) |
+| "amount" with cents, "percentage", "rate" | `number` with `"numberType": "NUMBER_TYPE_FLOAT"` |
 | "email", "email address" | `email` |
 | "phone", "phone number", "mobile", "telephone" | `tel` |
 | "date", "DOB", "date of birth", "expiry date", "start date" | `date` |
+| "yes or no" question | `radio` with options `yes` and `no` (never a bare `checkbox`: a form's "no" would write `true`) |
 | "choose one", "pick one", "single select" with ≤3 options | `radio` |
 | "dropdown", "pick one" with >3 options, long lists | `select` |
 | "check all that apply", "multi-select", "tags" with ≤3 options | `checkbox` |
 | "check all that apply", "multi-select" with >3 options | `select` (single-select dropdown — no multi-select dropdown exists in the schema; flag this trade-off to the user) |
+| a tick-list where each tick is its own flag, gates a section, or is reported on separately | one bare `checkbox` (no options) per tick |
 | "list of ...", "multiple ...", "one or more ..." | `repeater` |
 | "upload", "attachment", "document", "file", "PDF/scan/image upload" | `file` |
 
 If the user's description is ambiguous (e.g. "preferred contact method" — could be radio, select, or checkbox), **ask**.
 
-> **Note on `select`:** the BNDRY JSON contract still uses `"select": {}` as the field type, but the converter (`customSchemaConverter.ts`) renders it as a FormKit `dropdown` input (popover-style, with `deselect`/`selectionRemovable` derived from whether the field is required) — not the native HTML `select`. Authors don't need to do anything different in the JSON; just be aware the runtime UX is the Pro dropdown.
+> **Note on `select`:** the BNDRY JSON contract still uses `"select": {}` as the field type, but the app renders it as a FormKit `dropdown` input (popover-style, with `deselect`/`selectionRemovable` derived from whether the field is required) — not the native HTML `select`. Authors don't need to do anything different in the JSON; just be aware the runtime UX is the Pro dropdown.
 
 ### Inferring validation rules
 
@@ -297,11 +307,35 @@ Keys must be ≤ 63 chars. Truncate and warn if longer.
 
 ### Label conventions
 
-**Field labels, group labels, and option labels:** Title Case (e.g. "Date of Birth", "POI ID", "Loyalty Tier", "Full-time", "5 Star Plus"). This is a deliberate UI convention for form-field captions — Title Case scans faster in dense Settings layouts. Keep proper-noun capitalisation as published (e.g. "PEP Screening", "AUSTRAC").
+**Field labels, group labels, and option labels:** ask once which case to use and recommend **sentence case** ("Date of birth", "POI ID", "Loyalty tier", "Full-time", "5 star plus"), which is also the style reference's convention; use it if the user does not choose. Apply the same choice to option labels and to the forms. Keep proper nouns and acronyms as published ("AUSTRAC", "PEP screening"). The group label is the section heading on the entity page, so it should say what the values mean ("Most recent process review").
 
 **`helpText` and `placeholder`:** Follow the BNDRY style reference at `references/bndry-style-reference.md`. Read it before writing any prose-bearing values. Key rules to apply: sentence case, Australian English (`-ise`, `-our`, `-re`), no full stops inside acronyms, single space after full stops, no banned filler phrases (`please note`, `in order to`, `utilise`, `leverage`).
 
 **Don't echo the key back as the label.**
+
+### Hard facts
+
+- A group is a `key`, a `label` and `fieldDefinitions` (1 to 100 fields) and nothing else: no sub-groups, no description. Up to 20 groups per entity type. The group label is the section heading on the entity page.
+- Key `^[a-z][a-z0-9_]*$` at most 63 characters (groups and fields). Label 1 to 255 characters. `helpText` at most 500. At most 20 rules per field. Radio and select 1 to 100 options; checkbox 0 to 100 (a checkbox with no options is a single true/false flag); option value and label 1 to 255.
+- `number` is an **integer** unless `"numberType": "NUMBER_TYPE_FLOAT"`; a decimal sent to an integer field fails the whole entity save, not just that field.
+- A `required` rule makes the **whole group required** at the root of the entity's custom field values, so avoid rules on any field a form writes.
+- `null` is accepted for a non-required field when written through the API. A field left blank in the app is removed from the stored values, key and all.
+- The schema has no conditional fields, no cross-field rules, no date comparison rules and no currency type; the form carries those.
+- `select` renders as the Pro dropdown (see the note under "Picking the field type").
+
+### Revisions and migration
+
+Every save of the schema replaces the whole schema and creates a new **revision**. An entity written under a revision is pinned to it, and the backend validates later writes against the revision the entity carries and rejects unknown group or field keys. So:
+
+- A field added in a later revision fails to sync to an entity pinned to an older one (`unexpected additional properties`), and so does a renamed or removed key.
+- Re-saving the old JSON creates yet another revision; it does not unpin anything.
+- The entity edit page shows "Outdated Custom Field Schema in Use" with a **Migrate** button. It keeps values whose group key, field key and type still exist in the latest schema, drops the rest, and pins the entity to the latest revision. The page asks the user to review the changes before saving. There is no bulk path in the UI.
+
+Therefore: freeze keys before the first production sync; add fields only as additions; never rename a key or change a type; treat any removal as a migration and count the entities that hold values first; read the live schema before pasting; save the custom field schema before the forms that map onto it.
+
+### Mapped process group (template)
+
+[templates/process-group.json](templates/process-group.json) is a worked group for a repeating process (a periodic review, a monitoring investigation): last completed date, completed by, outcome, follow-up required, next review date and one flag per next step. [templates/process-group.form.json](templates/process-group.form.json) is the matching form with every `meta.entityField` already set, the gate defaulted, the ticks visible with `false`, and the sync reminder callout. Both pass `validate_custom_fields.py` and `check_form_field_mapping.py`; copy them and rename, never reuse the keys blindly.
 
 ### Output shape
 
@@ -335,11 +369,11 @@ Only wrap in `{ "name": ..., "schema": { ... } }` if the user explicitly says th
   "groups": [
     {
       "key": "custom",
-      "label": "Custom Fields",
+      "label": "Custom fields",
       "fieldDefinitions": [
         {
           "key": "full_name",
-          "label": "Full Name",
+          "label": "Full name",
           "rules": [
             { "required": {} },
             { "length": { "min": 2, "max": 100 } }
@@ -354,7 +388,7 @@ Only wrap in `{ "name": ..., "schema": { ... } }` if the user explicitly says th
         },
         {
           "key": "preferred_contact",
-          "label": "Preferred Contact Method",
+          "label": "Preferred contact method",
           "rules": [{ "required": {} }],
           "radio": {
             "options": [
@@ -379,7 +413,7 @@ Only wrap in `{ "name": ..., "schema": { ... } }` if the user explicitly says th
 ```json
 {
   "key": "aliases",
-  "label": "Known Aliases",
+  "label": "Known aliases",
   "repeater": {
     "fieldDefinitions": [
       {
@@ -401,17 +435,17 @@ Only wrap in `{ "name": ..., "schema": { ... } }` if the user explicitly says th
 ```json
 {
   "key": "beneficial_owners",
-  "label": "Beneficial Owners",
+  "label": "Beneficial owners",
   "repeater": {
     "fieldDefinitions": [
-      { "key": "full_name", "label": "Full Name", "text": {} },
+      { "key": "full_name", "label": "Full name", "text": {} },
       {
         "key": "ownership_percentage",
         "label": "Ownership %",
         "rules": [{ "between": { "min": 0, "max": 100 } }],
         "number": { "min": 0, "max": 100, "numberType": "NUMBER_TYPE_FLOAT" }
       },
-      { "key": "date_acquired", "label": "Date Acquired", "date": {} }
+      { "key": "date_acquired", "label": "Date acquired", "date": {} }
     ],
     "minItems": 1,
     "maxItems": 20,
@@ -446,7 +480,7 @@ Minimal example:
 ```json
 {
   "key": "supporting_documents",
-  "label": "Supporting Documents",
+  "label": "Supporting documents",
   "file": {
     "accept": [".pdf", ".doc", ".docx"],
     "multiple": true
@@ -474,3 +508,8 @@ Files attached to custom field uploads appear on the entity profile alongside th
 | Schema accepted but validation never triggers | Used a date comparison rule — these don't exist | Remove the rule; use a `number` age field with `min`/`max` instead |
 | Schema accepted but cross-field rule silently ignored | Cross-field validation other than `confirm` — not supported | Remove the rule; handle at app level |
 | Repeater always requires at least N entries unexpectedly | `minItems` set higher than intended | Review `minItems` vs `maxItems` |
+| The whole entity save fails when a form syncs a decimal | The destination `number` field is an integer | Set `"numberType": "NUMBER_TYPE_FLOAT"` |
+| Sync fails with `unexpected additional properties` | The entity is pinned to an older revision that lacks the new or renamed key | Select Migrate on the entity's edit page; avoid renames |
+| Sync fails for entities that have no value in the group | A `required` rule on a field in the group makes the whole group required | Remove the rule; keep the field optional |
+| A mapped answer is skipped at sync | The form's option value differs from the custom field's option value, or the types are incompatible | Make the option values identical (lowercase); see the type matrix in form-field-mapping.md |
+| A Yes/No question writes `true` for "No" | The field is a bare `checkbox` | Use a `radio` with `yes` and `no` |
