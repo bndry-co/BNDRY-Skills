@@ -1,0 +1,88 @@
+{
+  "snippet": "next-steps-tick-list",
+  "use": "A tick-list where each tick is its own true/false field. Always visible with a default of false, so a later review overwrites an earlier tick. 'Other' and its detail stay form-only.",
+  "formNodes": [
+    {
+      "$el": "h3",
+      "children": "Next steps",
+      "attrs": {
+        "class": "text-midnight-700 font-bold dark:text-midnight-300 !block mb-1.5 mt-2 formkit-label !col-span-2"
+      }
+    },
+    {
+      "$formkit": "checkbox",
+      "name": "next_step_conduct_review",
+      "id": "next_step_conduct_review",
+      "label": "Conduct a review",
+      "value": false,
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.conduct_review"
+      }
+    },
+    {
+      "$formkit": "checkbox",
+      "name": "next_step_request_documents",
+      "id": "next_step_request_documents",
+      "label": "Request documents",
+      "value": false,
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.request_documents"
+      }
+    },
+    {
+      "$formkit": "checkbox",
+      "name": "next_step_escalate",
+      "id": "next_step_escalate",
+      "label": "Escalate",
+      "value": false,
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.escalate"
+      }
+    },
+    {
+      "$formkit": "checkbox",
+      "name": "next_step_other",
+      "id": "next_step_other",
+      "label": "Other",
+      "value": false,
+      "outerClass": "!col-span-1"
+    },
+    {
+      "$formkit": "text",
+      "name": "next_step_other_detail",
+      "id": "next_step_other_detail",
+      "label": "Other next step",
+      "if": "$get(next_step_other).value === true",
+      "key": "next_step_other_detail",
+      "outerClass": "!col-span-2"
+    }
+  ],
+  "customFieldGroup": {
+    "key": "process_review",
+    "label": "Most recent process review",
+    "fieldDefinitions": [
+      {
+        "key": "conduct_review",
+        "label": "Next step: conduct a review",
+        "checkbox": {}
+      },
+      {
+        "key": "request_documents",
+        "label": "Next step: request documents",
+        "checkbox": {}
+      },
+      {
+        "key": "escalate",
+        "label": "Next step: escalate",
+        "checkbox": {}
+      }
+    ]
+  },
+  "notes": [
+    "One bare checkbox per option, not a checkbox group: each tick is filterable and each can gate a section with === true.",
+    "Keep the ticks outside any Yes/No gate; the gate hides notes and dates, not the ticks."
+  ]
+}

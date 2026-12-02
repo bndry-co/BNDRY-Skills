@@ -1,0 +1,56 @@
+{
+  "snippet": "completed-by-pair",
+  "use": "Who completed the form and when. The date is the group's 'last completed' date, which is what makes a stale group recognisable.",
+  "formNodes": [
+    {
+      "$formkit": "text",
+      "name": "completed_by",
+      "id": "completed_by",
+      "label": "Completed by",
+      "validation": "required",
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.completed_by"
+      }
+    },
+    {
+      "$formkit": "datepicker",
+      "name": "completed_date",
+      "id": "completed_date",
+      "label": "Date completed",
+      "clearable": true,
+      "format": {
+        "date": "long"
+      },
+      "overlay": true,
+      "pickerOnly": true,
+      "sequence": [
+        "day"
+      ],
+      "outerClass": "!col-span-1",
+      "meta": {
+        "entityField": "customFieldValues.process_review.last_completed_date"
+      },
+      "validation": "required"
+    }
+  ],
+  "customFieldGroup": {
+    "key": "process_review",
+    "label": "Most recent process review",
+    "fieldDefinitions": [
+      {
+        "key": "completed_by",
+        "label": "Review completed by",
+        "text": {}
+      },
+      {
+        "key": "last_completed_date",
+        "label": "Review last completed",
+        "date": {}
+      }
+    ]
+  },
+  "notes": [
+    "Do not put a required rule on these custom fields; a required rule makes the whole group required at the root."
+  ]
+}

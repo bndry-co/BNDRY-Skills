@@ -1,0 +1,33 @@
+{
+  "snippet": "sync-reminder-callout",
+  "use": "An information callout that reminds staff to sync the form to the entity. Not an input: no mapping and no custom field.",
+  "formNodes": [
+    {
+      "$el": "div",
+      "attrs": {
+        "class": "alert alert-warning mt-4 mb-4 !col-span-2"
+      },
+      "children": [
+        {
+          "$el": "span",
+          "children": [
+            {
+              "$el": "strong",
+              "children": "Sync this form to the record. "
+            },
+            {
+              "$el": "span",
+              "children": "Before you finish, open Form actions, choose Sync to entity, check the record shown, review the changes and select Update entity. Blank or hidden answers do not clear earlier values."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "customFieldGroup": null,
+  "notes": [
+    "Text sits inside nested $el nodes: a bare string in a children array is rejected by the editor lint.",
+    "Use the app's alert alert-warning classes, not amber utilities; the theme remaps the amber scale and most of it is not compiled.",
+    "A callout cannot detect or enforce the sync."
+  ]
+}

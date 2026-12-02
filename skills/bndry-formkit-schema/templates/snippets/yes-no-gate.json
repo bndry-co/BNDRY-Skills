@@ -1,0 +1,89 @@
+{
+  "snippet": "yes-no-gate",
+  "use": "A Yes/No question that opens follow-up details. The gate is a radio with a default, mapped to a custom radio; the dependent date and notes are gated.",
+  "formNodes": [
+    {
+      "$formkit": "radio",
+      "name": "follow_up_required",
+      "id": "follow_up_required",
+      "label": "Is follow-up required?",
+      "options": [
+        {
+          "label": "Yes",
+          "value": "yes"
+        },
+        {
+          "label": "No",
+          "value": "no"
+        }
+      ],
+      "value": "no",
+      "outerClass": "!col-span-2",
+      "meta": {
+        "entityField": "customFieldValues.process_review.follow_up_required"
+      }
+    },
+    {
+      "$formkit": "datepicker",
+      "name": "next_review_date",
+      "id": "next_review_date",
+      "label": "Next review date",
+      "clearable": true,
+      "format": {
+        "date": "long"
+      },
+      "overlay": true,
+      "pickerOnly": true,
+      "sequence": [
+        "day"
+      ],
+      "outerClass": "!col-span-2",
+      "meta": {
+        "entityField": "customFieldValues.process_review.next_review_date"
+      },
+      "if": "$get(follow_up_required).value === 'yes'",
+      "key": "next_review_date"
+    },
+    {
+      "$formkit": "textarea",
+      "name": "follow_up_notes",
+      "id": "follow_up_notes",
+      "label": "Follow-up notes",
+      "if": "$get(follow_up_required).value === 'yes'",
+      "key": "follow_up_notes",
+      "outerClass": "!col-span-2"
+    }
+  ],
+  "customFieldGroup": {
+    "key": "process_review",
+    "label": "Most recent process review",
+    "fieldDefinitions": [
+      {
+        "key": "follow_up_required",
+        "label": "Review follow-up required",
+        "radio": {
+          "options": [
+            {
+              "value": "yes",
+              "label": "Yes"
+            },
+            {
+              "value": "no",
+              "label": "No"
+            }
+          ]
+        }
+      },
+      {
+        "key": "next_review_date",
+        "label": "Next review date",
+        "date": {}
+      }
+    ]
+  },
+  "notes": [
+    "The gate has a default of \"no\", so an untouched form still writes a value.",
+    "The date is only current when the gate is yes: pair them in any filter or rule.",
+    "Never map this radio to a bare custom checkbox: yes and no both write true."
+  ]
+}

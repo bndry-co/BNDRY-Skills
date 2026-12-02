@@ -14,7 +14,7 @@
         "children": [
           {
             "$el": "h2",
-            "children": "Section Heading",
+            "children": "Section heading",
             "attrs": {
               "class": "text-midnight-700 font-bold dark:text-midnight-300 !block mb-1.5 formkit-label !col-span-2"
             }
@@ -34,7 +34,7 @@
           {
             "$formkit": "text",
             "name": "example_field",
-            "label": "Example Field",
+            "label": "Example field",
             "validation": "required",
             "outerClass": "!col-span-2"
           },
@@ -57,7 +57,7 @@
           {
             "$formkit": "datepicker",
             "name": "example_datetime",
-            "label": "Date and Time",
+            "label": "Date and time",
             "clearable": true,
             "format": {
               "date": "long",
@@ -75,7 +75,7 @@
             "$formkit": "radio",
             "id": "example_toggle",
             "name": "example_toggle",
-            "label": "Example Toggle",
+            "label": "Example toggle",
             "options": [
               { "label": "Yes", "value": "yes" },
               { "label": "No", "value": "no" }
@@ -86,7 +86,7 @@
           {
             "$formkit": "textarea",
             "name": "example_conditional",
-            "label": "Conditional Field",
+            "label": "Conditional field",
             "if": "$get(example_toggle).value === 'yes'",
             "key": "example_conditional",
             "outerClass": "!col-span-2"
@@ -94,8 +94,8 @@
           {
             "$formkit": "repeater",
             "name": "example_items",
-            "label": "Example Items",
-            "addLabel": "Add Item",
+            "label": "Example items",
+            "addLabel": "Add item",
             "min": 1,
             "max": 5,
             "outerClass": "!max-w-none !col-span-2",

@@ -4,7 +4,9 @@
 Checks every rule from the bndry-formkit-schema skill that can be verified
 deterministically. Judgement calls (layout taste, terminology, theme
 cross-referencing) remain with the reviewer — this script only covers the
-checks marked [auto] in the skill's rules checklist.
+checks marked [auto] in the skill's rules checklist, plus a port of the form
+editor's lint rules (rule ids `editor-lint-*`), so a schema that passes here
+saves without the editor's errors.
 
 Usage:
     python3 validate_schema.py <schema.json> [<schema.json> ...]
@@ -29,9 +31,33 @@ COSMETIC = "COSMETIC"
 
 SEVERITY_ORDER = [CRASH, BUG, TYPE, LAYOUT, THEME, COSMETIC]
 
+# The file plugin accepts these 16 types.
 SUPPORTED_FILE_EXTS = {
     "doc", "docx", "ppt", "pptx", "xls", "xlsx", "csv", "txt",
-    "odt", "ods", "odp", "pdf", "jpg", "jpeg", "png",
+    "odt", "ods", "odp", "pdf", "jpg", "jpeg", "png", "json",
+}
+
+# Ported from the form editor's lint so the
+# validator reports what the editor will. Regenerate from the app when types change.
+EDITOR_KNOWN_TYPES = {
+    "autocomplete", "button", "checkbox", "color", "colorpicker", "currency",
+    "date", "datepicker", "datetime-local", "dropdown", "email", "file",
+    "form", "group", "hidden", "list", "mask", "meta", "month", "multi-step",
+    "number", "password", "radio", "range", "rating", "repeater", "search",
+    "select", "signature", "slider", "step", "submit", "taglist", "tel",
+    "text", "textarea", "time", "toggle", "togglebuttons", "transferlist",
+    "unit", "url", "week",
+}
+# The editor also warns for `currency` and `colorpicker` ("usually need
+# options"); that is a false positive, so they are left out here.
+EDITOR_NEEDS_OPTIONS = {
+    "autocomplete", "dropdown", "radio", "select", "taglist",
+    "togglebuttons", "transferlist",
+}
+EDITOR_NO_NAME = {"button", "form", "hidden", "meta", "submit"}
+EDITOR_ENTITY_ROOTS = {
+    "annotations", "company", "contactInfo", "customFieldValues",
+    "displayName", "externalIds", "individual", "registration", "trust",
 }
 
 # FormKit validation rule names that may legitimately follow a `|` separator.
@@ -499,6 +525,79 @@ class Validator:
             else:
                 per_step[key] = fpath
 
+
+    # ---------- editor lint (port of the app's form editor) ----------
+
+    def check_editor_lint(self, schema):
+        """Report what the form editor's lint reports: an error blocks the
+        save, a warning raises "Save with schema warnings?"."""
+        if isinstance(schema, list) and not schema:
+            self.add(TYPE, "(root)", "editor-lint-empty",
+                     "the schema is empty; add at least one node")
+        for i, node in enumerate(schema if isinstance(schema, list) else []):
+            self.editor_lint_node(node, f"$.{i}")
+
+    def editor_lint_node(self, node, path):
+        if not isinstance(node, dict):
+            self.add(BUG, path, "editor-lint-not-object",
+                     "each schema node must be a JSON object; a bare string "
+                     "in a `children` array is rejected by the editor — put "
+                     "text inside an `$el` node such as a span")
+            return
+        if not any(k in node for k in ("$formkit", "$el", "$cmp")):
+            self.add(TYPE, path, "editor-lint-no-type",
+                     "node has no `$formkit`, `$el` or `$cmp`")
+        kind = node.get("$formkit")
+        if kind is not None:
+            if not isinstance(kind, str):
+                self.add(BUG, path, "editor-lint-type-not-string",
+                         "`$formkit` must be a string")
+            else:
+                if kind not in EDITOR_KNOWN_TYPES:
+                    self.add(TYPE, path, "editor-lint-unknown-type",
+                             f"`{kind}` is not a known FormKit input type; "
+                             "check for a typo")
+                if (kind in EDITOR_NEEDS_OPTIONS and "options" not in node
+                        and "optionsLoader" not in node):
+                    self.add(TYPE, path, "editor-lint-needs-options",
+                             f"`{kind}` fields need `options` or an "
+                             "`optionsLoader`")
+                if kind not in EDITOR_NO_NAME and not isinstance(node.get("name"), str):
+                    self.add(TYPE, path, "editor-lint-no-name",
+                             f"`{kind}` field needs a string `name`")
+        if "validation" in node and not isinstance(node["validation"], (str, list)):
+            self.add(TYPE, path, "editor-lint-validation-type",
+                     "`validation` must be a string or an array of rules")
+        if "options" in node and not isinstance(node["options"], (list, dict)):
+            self.add(TYPE, path, "editor-lint-options-type",
+                     "`options` must be an array or an object")
+        meta = node.get("meta")
+        if isinstance(meta, dict):
+            if "entityField" in meta:
+                ef = meta["entityField"]
+                if not isinstance(ef, str) or not ef:
+                    self.add(TYPE, path, "editor-lint-entity-field",
+                             "`meta.entityField` must be an entity field "
+                             "path string")
+                elif ef.split(".")[0] not in EDITOR_ENTITY_ROOTS:
+                    self.add(TYPE, path, "editor-lint-entity-root",
+                             f"`{ef}` does not start with a known entity "
+                             "field root")
+            if "entityFieldKey" in meta and (
+                    not isinstance(meta["entityFieldKey"], str)
+                    or not meta["entityFieldKey"]):
+                self.add(TYPE, path, "editor-lint-entity-field-key",
+                         "`meta.entityFieldKey` must be a non-empty string")
+        if "children" in node:
+            children = node["children"]
+            if isinstance(children, list):
+                for i, child in enumerate(children):
+                    self.editor_lint_node(child, f"{path}.children.{i}")
+            elif not isinstance(children, str):
+                self.add(TYPE, path, "editor-lint-children-type",
+                         "`children` must be a text string or an array of "
+                         "nested nodes")
+
     # ---------- entry point ----------
 
     def run(self, schema):
@@ -522,6 +621,7 @@ class Validator:
             self.check_repeater_gets(node, "", False, i)
         self.check_expressions()
         self.check_names()
+        self.check_editor_lint(schema)
 
 
 def main(argv):
