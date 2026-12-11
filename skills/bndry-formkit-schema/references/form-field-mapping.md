@@ -24,8 +24,8 @@ Do not write JSON until step 5.
 4. **Write a field map before any JSON** (section 9): one row per mapped answer, covering the custom
    field (group, key, type, label, options) and the form input (step, name, input type, gate,
    default).
-5. **Design freshness** (section 6): decide, per field, whether it is always visible with a default or
-   gated; map the gate too; give each group a "last completed" date.
+5. **Design freshness** (section 6): map the gate of any gated answer too, and give each group a
+   "last completed" date.
 6. **Write both files in the same pass.** Custom field schema first (so the paths exist), then the
    form with `meta` on each mapped input as you write it, never afterwards.
 7. **Check** (section 10).
@@ -79,7 +79,7 @@ forms, define it once in the field map and emit it everywhere.
 - *Yes/No gate:* form `radio` (`yes` / `no`, default `"no"` or `required`) to a custom `radio` with
   the same two values. Never a bare checkbox, which turns `no` into `true`.
 - *Tick-list of actions where each tick opens a section:* one form `checkbox` per action
-  (`"value": false`, outside the gate) to one bare custom `checkbox` per action.
+  (`"value": false`) to one bare custom `checkbox` per action.
 - *Pick one of N:* form `dropdown` / `select` / `radio` to a custom `select` (more than 3 options) or
   `radio`, identical values. "Other" free text stays form-only unless you add a custom `text`.
 - *Pick many, nothing gated:* checkbox group or dropdown `multiple` to a custom `checkbox` with
@@ -126,26 +126,29 @@ The group label is the only heading text.
 
 ## 6. Keeping synced values fresh
 
-Facts: Sync writes only non-empty values; `false` and `0` count as values; a blank or hidden answer
-never clears the entity's value; hidden fields are absent from the response; Sync is manual and has
-no recency check, so syncing an older form later overwrites newer values. Design so none of that can
-leave a wrong value looking current.
+Facts: Sync reads the form's saved answers, so it is off while there are unsaved edits. It compares
+each mapped answer with the entity and sorts it: Fill (the entity has no value), Unchanged, Overwrite
+(the form has a different answer: the user must choose Keep current or Use new) or No answer (the entity has a value and the
+form has none, because the answer is blank, untouched or hidden). A No answer value is kept
+unless the user chooses Clear, so a blank or hidden answer never clears on its own, but the preview
+lists it. `false` and `0` count as answers. Sync is manual and has no recency check, so syncing an
+older form later offers to overwrite newer values. No form design is needed to make a blank or
+hidden answer visible to the user; the points below cover what the preview cannot tell them.
 
-1. **Tick-lists:** always visible, `"value": false`, not behind the Yes/No gate. The gate hides notes
-   and dates, not the ticks.
-2. **Gate radios:** map them as radio custom fields, always visible, default `"no"` or `required`. An
-   unanswered optional radio writes nothing.
-3. **Dependent dates, numbers, text and selects behind a gate:** no form change makes these fresh, so
-   guard instead. Map the gate too, say in the label or the schema notes that the value is only
-   current when the gate is `yes`, and require every filter or rule that reads the value to read the
-   gate and the group's last-completed date as well.
-4. **Do not make a whole step conditional** if any answer inside it must stay fresh.
-5. **Recency:** give each mapped group one required "last completed" date, mapped to a custom date.
-6. **In-flight forms keep their snapshot** of the template (layout, defaults, conditions); only
+1. **Gate radios:** a Yes/No gate is still a radio, never a bare checkbox (section 2). A default of
+   `"no"` or `required` keeps the answer from being left blank, but nothing depends on it for
+   freshness.
+2. **Dependent dates, numbers, text and selects behind a gate:** when the gate is `no` the value is
+   hidden, so it shows under No answer and is kept. Map the gate too, say in the label or the
+   schema notes that the value is only current when the gate is `yes`, and require every filter or
+   rule that reads the value to read the gate and the group's last-completed date as well.
+   *Judgement.*
+3. **Recency:** give each mapped group one required "last completed" date, mapped to a custom date.
+4. **In-flight forms keep their snapshot** of the template (layout, defaults, conditions); only
    mapping edits are read live at sync time.
-7. **Remind the user to sync.** Sync appears only with the entity-mapping feature flag and an
-   entity-writer role. A reminder callout cannot detect or enforce it.
-8. **Computed values cannot be stored through a form.** To get a score or rating onto the entity, use
+5. **Remind the user to save, then sync.** Sync appears only with the entity-mapping feature flag and
+   an entity-writer role. A reminder callout cannot detect or enforce it.
+6. **Computed values cannot be stored through a form.** To get a score or rating onto the entity, use
    a plain input staff fill in, or compute it outside the form (a CEL rule or a script).
 
 ## 7. Schema revisions
@@ -192,15 +195,15 @@ Run all four; none of them replaces another.
    skill's `scripts/`): the two-way mapping check below.
 3. The app's own editor lint and mapping check on the pasted form (the form editor shows both), and a
    Sync dry run on a non-production tenant: save the schema, then the forms, sync once per form, then
-   sync a second, different answer set for the same entity (the stale scenario).
+   sync a second, different answer set for the same entity (the preview should list the differing and
+   missing values).
 4. Search CEL risk rules and saved reports for any path you changed.
 
 **What the two-way check covers, and why it exists.** The app's mapping check does not flag an unknown
 destination (a typo in a path is silently skipped at sync), a multi-select mapped to a single-valued
-field, or a decimal mapped to an integer custom field, and a blank answer never clears a value. The
+field, or a decimal mapped to an integer custom field. The
 checker flags: every destination that is missing from the custom field schema; every custom field with
 no writing input or with more than one; types and option values that are incompatible (section 2);
 decimals into an integer field; a yes/no radio mapped to a bare checkbox; a free-text or numeric-option
-source mapped to a date; a `required` rule on a mapped field; optional radios and checkboxes without a
-default; and a conditional mapped field whose gate is not mapped. Treat every finding as a defect until
+source mapped to a date; a `required` rule on a mapped field; and a conditional mapped field whose gate is not mapped. Treat every finding as a defect until
 explained.

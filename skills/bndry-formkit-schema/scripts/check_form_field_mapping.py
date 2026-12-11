@@ -10,8 +10,7 @@ Reads the `meta.entityField` mappings in each form and checks the custom field o
 app's Sync to entity step and the backend
 JSON schema do. It also catches what the app's own mapping check does not: an unknown
 destination, a multi-select mapped to a single value, a decimal mapped to an integer
-field, and a conditional answer whose gate is not mapped (a blank answer never clears an
-old value). Exit 1 when any ERROR is found. Standard library only.
+field, and a conditional answer whose gate is not mapped. Exit 1 when any ERROR is found. Standard library only.
 
 ERROR  = the sync would fail, skip the value, or write the wrong value.
 WARN   = works, but stale, ambiguous or surprising.
@@ -251,25 +250,15 @@ def check_form(path, forms_nodes, fields, rep, mapped_by):
         compat(n, fd, rep, where)
         if fd and any(k in fd for k in ("rules",)) and fd.get("rules"):
             rep.add("WARN", where, "custom field has validation rules: a synced value that breaks one fails the whole entity save")
-        # staleness: empty/hidden answers never overwrite
-        kind = n.get("$formkit", "text")
+        # a conditional answer is only current while its gate says so
         if n["__conds"]:
             gates = {g for c in n["__conds"] for g in GET_RE.findall(c)}
             unmapped = [g for g in gates if g in by_id and not (by_id[g].get("meta") or {}).get("entityField")]
             if unmapped:
-                rep.add("WARN", where, f"mapped field is conditional; its gate(s) {unmapped} are not mapped, so a later 'No' leaves the old value looking current")
-        if kind in ("checkbox", "radio", "toggle") and "value" not in n and not node_required(n):
-            rep.add("WARN", where, "optional mapped checkbox/radio has no default `value`: an untouched answer writes nothing and an old value stays")
-        if kind in ("checkbox", "radio", "toggle") and n["__conds"]:
-            rep.add("WARN", where, "mapped checkbox/radio sits behind a condition: when hidden it is not submitted and cannot overwrite an old value")
+                rep.add("WARN", where, f"mapped field is conditional; its gate(s) {unmapped} are not mapped, so reports and rules cannot tell whether the value is current")
     for dest, names in dests.items():
         if len(names) > 1:
             rep.add("WARN", f"{path}", f"{dest} is written by {len(names)} fields in this form ({names}); last one wins")
-
-
-def node_required(n):
-    v = n.get("validation")
-    return isinstance(v, str) and "required" in v.split("|")
 
 
 def main():

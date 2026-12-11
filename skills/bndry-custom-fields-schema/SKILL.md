@@ -162,7 +162,7 @@ If no violations are found, output: **"Schema is valid — safe to paste."** Do 
 - A `required` rule (or any rule) on a field a form writes: it makes the whole group required at the root, so a sync from one form fails for entities without the group, and a value that breaks a rule fails the whole entity save
 - A `number` field fed decimals (currency, percentages) without `NUMBER_TYPE_FLOAT`: the whole save fails
 - Option values that differ from the form's option values (the value is skipped at sync), or a Yes/No question typed as a bare `checkbox`
-- A group that has no "last completed" date, or a dependent field with no gate field next to it: stale values look current
+- A group that has no "last completed" date, or a dependent field with no gate field next to it: nothing shows whether a value is current
 - Any date comparison validation rule (doesn't exist — BNDRY will reject the rule but may not surface a clear error)
 - Any conditional logic attempt in the schema (not supported — fields silently always render)
 - Any cross-field validation other than `confirm` (not supported)
@@ -335,7 +335,7 @@ Therefore: freeze keys before the first production sync; add fields only as addi
 
 ### Mapped process group (template)
 
-[templates/process-group.json](templates/process-group.json) is a worked group for a repeating process (a periodic review, a monitoring investigation): last completed date, completed by, outcome, follow-up required, next review date and one flag per next step. [templates/process-group.form.json](templates/process-group.form.json) is the matching form with every `meta.entityField` already set, the gate defaulted, the ticks visible with `false`, and the sync reminder callout. Both pass `validate_custom_fields.py` and `check_form_field_mapping.py`; copy them and rename, never reuse the keys blindly.
+[templates/process-group.json](templates/process-group.json) is a worked group for a repeating process (a periodic review, a monitoring investigation): last completed date, completed by, outcome, follow-up required, next review date and one flag per next step. [templates/process-group.form.json](templates/process-group.form.json) is the matching form with every `meta.entityField` already set, the gate as a radio, the ticks defaulting to `false`, and the sync reminder callout. Both pass `validate_custom_fields.py` and `check_form_field_mapping.py`; copy them and rename, never reuse the keys blindly.
 
 ### Output shape
 
