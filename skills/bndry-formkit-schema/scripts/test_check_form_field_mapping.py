@@ -109,11 +109,9 @@ class CheckerTests(unittest.TestCase):
         rc, out = run(s, f)
         self.assertFinding(out, "WARN", "gate(s)")
 
-    def test_optional_checkbox_needs_default(self):
+    def test_optional_checkbox_without_default_is_fine(self):
         s = schema(fd("tick", checkbox={}))
         rc, out = run(s, step(node("checkbox", "tick", "tick")))
-        self.assertFinding(out, "WARN", "no default")
-        rc, out = run(s, step(node("checkbox", "tick", "tick", value=False)))
         self.assertNoFinding(out, "WARN", "no default")
 
     def test_repeater_child_into_number(self):

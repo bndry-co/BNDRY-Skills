@@ -35,7 +35,7 @@
                   },
                   {
                     "$el": "span",
-                    "children": "Before you finish, open Form actions, choose Sync to entity, check the record shown, review the changes and select Update entity. Blank or hidden answers do not clear earlier values."
+                    "children": "Before you finish, save the form, then open Form actions, choose Sync to entity, check the record shown, review the changes and select Update entity. Values the form leaves blank are kept unless you choose to clear them."
                   }
                 ]
               }

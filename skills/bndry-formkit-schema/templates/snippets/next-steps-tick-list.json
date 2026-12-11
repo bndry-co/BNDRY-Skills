@@ -1,6 +1,6 @@
 {
   "snippet": "next-steps-tick-list",
-  "use": "A tick-list where each tick is its own true/false field. Always visible with a default of false, so a later review overwrites an earlier tick. 'Other' and its detail stay form-only.",
+  "use": "A tick-list where each tick is its own true/false field. Each tick defaults to false, so an unticked box syncs as false instead of being left out. 'Other' and its detail stay form-only.",
   "formNodes": [
     {
       "$el": "h3",

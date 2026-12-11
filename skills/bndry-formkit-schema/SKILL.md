@@ -149,7 +149,7 @@ Items tagged **[auto]** are verified mechanically by [scripts/validate_schema.py
 
 - [ ] Every mapped input has `meta.entityField` (not a top-level key), a path that exists in the custom field schema, and one writer per destination [auto: editor-lint roots; `check_form_field_mapping.py` for the rest]
 - [ ] Form option values equal the custom field option values (lowercase), and input and field types are compatible per the type matrix [`check_form_field_mapping.py`]
-- [ ] A Yes/No gate is a `radio` with a default of `"no"` (or `required`) mapped to a custom `radio`, never a bare checkbox; tick-lists are always visible with `"value": false`; the gate of a mapped conditional answer is mapped too
+- [ ] A Yes/No gate is a `radio` mapped to a custom `radio`, never a bare checkbox; the gate of a mapped conditional answer is mapped too
 - [ ] Decimals map to a `NUMBER_TYPE_FLOAT` field; free text and numeric options never map to a date; a multi-select maps to a checkbox-with-options field, never a single value [`check_form_field_mapping.py`]
 - [ ] Each mapped group has a required "last completed" date, and the form carries the sync reminder callout (templates/snippets/sync-reminder-callout.json)
 - [ ] `check_form_field_mapping.py` reports no errors and every warning is explained
@@ -424,7 +424,7 @@ $get(score).value * 1 + $get(other).value * 1
 A form answer can be written onto the entity's fields through the manual Sync to entity step. Put `"meta": {"entityField": "<path>"}` on the input node (never a top-level key). Custom field paths are `customFieldValues.<group_key>.<field_key>`; native paths are listed by the app's field catalog. The full contract (type matrix, option alignment, recipes, freshness, revisions, limits, verification) is [references/form-field-mapping.md](references/form-field-mapping.md); the rules that bite forms are:
 
 - **Design both files together** and write the field map first. Custom field schema first, then forms.
-- **Sync writes only non-empty values** and a blank or hidden answer never clears an old one, so: tick-lists are always visible with `"value": false` (outside any gate); a Yes/No gate is a `radio` with a default of `"no"` (or `required`) mapped to a custom `radio`; dependent dates and notes behind a gate cannot be made fresh, so map the gate too and say in the label that the value is only current when the gate is `yes`.
+- **Sync reads the saved answers and sorts each into Fill, Unchanged, Overwrite (the user picks Keep current or Use new) or No answer (kept unless the user picks Clear).** A blank or hidden answer therefore never clears an old value on its own, but the preview lists it, so no always-visible or default-false design is needed. A Yes/No gate is a `radio` mapped to a custom `radio`; for a dependent date or note behind a gate, map the gate too and say in the label that the value is only current when the gate is `yes`.
 - **Yes/No never maps to a bare checkbox** (`no` writes `true`). A multi-select maps to a checkbox-with-options field, never a single value. Free text and numeric option values never map to a date. Decimals need a `NUMBER_TYPE_FLOAT` field.
 - **Option values equal** the custom field's option values, lowercase.
 - Give each mapped group a required **last completed** date, and add the **sync reminder callout** (snippet below); a callout cannot detect or enforce the sync.
@@ -511,7 +511,7 @@ This exact snippet renders as one `div.alert.alert-warning` containing the span,
 
 - **Multi-select.** A dropdown with `multiple` is fine for capture but cannot gate a section (the value is an array) and cannot map to a single value. For options that each open a section use one bare checkbox per option.
 - **Outcome versus next steps.** Keep the process outcome (a dropdown) separate from the follow-up actions (a tick-list); one list for both mixes "what was decided" with "what happens next".
-- **Always-needed questions stay outside conditional steps.** Anything that must be answered or stay fresh does not belong inside an `if` step or wrapper.
+- **Always-needed questions stay outside conditional steps.** Anything that must be answered does not belong inside an `if` step or wrapper.
 - **Reuse option lists** across sibling forms: define the list once in the field map and emit it everywhere, so values cannot drift.
 - **Names are an API.** Once a form has responses, renaming a field or step `name` orphans saved data and any mapping, report or rule that reads it.
 
@@ -560,5 +560,5 @@ Symptom first, worst to least bad. The rule behind each is in the checklist and 
 | Sync reports "skipped" for a mapped answer | Option values differ from the custom field's, or the types are incompatible (type matrix) |
 | Sync fails with `unexpected additional properties` | The entity is pinned to an older custom field schema revision; use the entity's Migrate button |
 | Sync writes `true` for a "No" answer | A Yes/No radio mapped to a bare checkbox; map it to a custom `radio` |
-| A later review leaves an earlier answer on the entity | Blank or hidden answers never clear; make ticks visible with `false`, default the gate, add a last-completed date |
+| A later review leaves an earlier answer on the entity | A blank or hidden answer is kept unless the user clears it in the Sync preview, where it shows under No answer; add a last-completed date so the value's age is visible |
 | "Save with schema warnings?" on a form with a `currency` input | Known false positive (fields "usually need options") |
