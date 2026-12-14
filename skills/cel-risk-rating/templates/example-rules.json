@@ -1,0 +1,16 @@
+{
+	"rules": [
+		{
+			"title": "valid - returns int",
+			"expression": "this.entity.individual.nationality == 'AU' ? 0 : 10"
+		},
+		{
+			"title": "invalid - returns bool not int",
+			"expression": "this.entity.individual.nationality == 'AU'"
+		},
+		{
+			"title": "invalid - syntax error",
+			"expression": "this.entity.individual.nationality ==="
+		}
+	]
+}

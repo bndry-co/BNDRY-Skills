@@ -31,6 +31,7 @@ The skills are maintained by the BNDRY team to help customers and partners work 
 | --- | --- |
 | [`bndry-formkit-schema`](skills/bndry-formkit-schema) | Builds, edits, and audits FormKit JSON schemas for BNDRY forms. Covers multi-step form structure, expressions, conditional fields, validation, and the BNDRY rendering theme. |
 | [`bndry-custom-fields-schema`](skills/bndry-custom-fields-schema) | Generates and audits `CustomFieldSchema` JSON for extending BNDRY entities (Individual, Company, Trust) with custom fields. Bundles the full field-type and validation-rule reference. |
+| [`cel-risk-rating`](skills/cel-risk-rating) | Builds, edits, and audits CEL risk rating rule expressions for BNDRY. Covers the evaluation input fields, silent wrong-result traps, rating level thresholds, and a library of rules to copy. |
 
 Each skill directory has the same shape:
 

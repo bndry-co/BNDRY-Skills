@@ -10,6 +10,7 @@ Skills follow the [Agent Skills](https://agentskills.io) open standard and work 
 |-----------|---------|
 | `skills/bndry-custom-fields-schema/` | Generate and audit `CustomFieldSchema` JSON for BNDRY entities |
 | `skills/bndry-formkit-schema/` | Build, edit, and audit FormKit JSON schemas for BNDRY forms |
+| `skills/cel-risk-rating/` | Build, edit, and audit CEL risk rating rule expressions for BNDRY |
 
 ## Skill Structure
 
