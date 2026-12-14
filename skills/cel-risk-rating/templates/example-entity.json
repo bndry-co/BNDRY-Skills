@@ -1,0 +1,18 @@
+{
+	"entity": {
+		"name": "entities/example",
+		"displayName": "Example Person",
+		"individual": {
+			"givenName": "Example",
+			"familyName": "Person",
+			"nationality": "NZ"
+		},
+		"tags": [
+			{ "tagType": "tagTypes/screening", "tagDefinitionId": "sanctions_match" }
+		],
+		"customFieldValues": {
+			"scoring": { "factor_a": "2", "factor_b": "1", "factor_c": "4" }
+		}
+	},
+	"activityLogs": []
+}

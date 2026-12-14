@@ -1,0 +1,11 @@
+{
+	"name": "tenants/{tenant}/riskRating",
+	"rules": [
+		{
+			"title": "Descriptive title of the compliance condition",
+			"description": "Why this condition matters — the regulatory/policy rationale, not the CEL syntax.",
+			"expression": "<CEL expression — must compile to int; see references/entity-evaluation-input-fields.md for valid this.* paths>",
+			"enabled": true
+		}
+	]
+}
